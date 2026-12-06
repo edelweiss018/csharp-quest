@@ -1,0 +1,32 @@
+:root{--bg:#120e1f;--panel:#1f1933;--ink:#f1edff;--muted:#a59dc4;--line:#443966;--accent:#6d4df2;--gold:#ffd54a;--ok:#4dff9a;--bad:#ff6b7a;--code:#0f0b1c;
+  --pixel:'Press Start 2P',monospace;--body:'Inter','Segoe UI',sans-serif;color-scheme:dark}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 var(--body);padding:16px}
+button,input{font:600 14px var(--body);color:var(--ink);background:var(--panel);border:2px solid var(--line);border-radius:4px;padding:8px 14px}
+button{cursor:pointer} button:hover{border-color:var(--gold)}
+button.primary{background:var(--accent);border-color:#a48cff}
+.wrap{max-width:1100px;margin:0 auto}
+h1{font:14px/1.8 var(--pixel);color:var(--gold);margin:0}
+header{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:14px}
+.sub{color:var(--muted);font-size:13px}
+.chips{display:flex;gap:10px;flex-wrap:wrap;margin-bottom:14px}
+.chip{background:var(--panel);border:2px solid var(--line);border-radius:4px;padding:8px 14px}
+.chip b{display:block;font:14px var(--pixel);color:var(--gold);margin-top:4px}
+.chip.lv b{font-size:12px}
+.box{background:var(--panel);border:3px solid var(--line);border-radius:4px;padding:18px;max-width:420px;margin:12vh auto;text-align:center}
+.box .row{margin-top:12px;display:flex;gap:8px;justify-content:center}
+.msg{background:var(--panel);border:2px solid var(--bad);border-radius:4px;padding:10px 12px;margin-bottom:12px}
+.scroll{overflow-x:auto;border:2px solid var(--line);border-radius:4px}
+table{border-collapse:collapse;width:100%;background:var(--panel);min-width:720px}
+th,td{padding:9px 12px;text-align:left;border-bottom:1px solid var(--line);white-space:nowrap}
+th{color:var(--muted);font-size:12px;font-weight:600;background:var(--code)}
+td.num,th.num{text-align:right}
+.lvl{display:inline-block;min-width:34px;text-align:center;font:11px var(--pixel);color:var(--code);background:var(--gold);border-radius:3px;padding:5px 6px}
+.dot{display:inline-block;width:9px;height:9px;border-radius:50%;background:#6b6488;margin-right:8px}
+.dot.on{background:var(--ok);box-shadow:0 0 6px var(--ok)}
+.name{font-weight:600}
+.bar{display:inline-block;vertical-align:middle;width:110px;height:8px;background:var(--code);border:1px solid var(--line);margin-right:8px}
+.bar i{display:block;height:100%;background:var(--ok)}
+.dim{color:var(--muted)} .done{color:var(--ok)}
+.x{padding:2px 8px;font-size:12px}
+.empty{text-align:center;padding:28px;color:var(--muted)}
