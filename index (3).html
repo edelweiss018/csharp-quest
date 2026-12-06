@@ -1,0 +1,2429 @@
+<!DOCTYPE html>
+<html lang="kk">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>C# Квест</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600&family=JetBrains+Mono:wght@400;600&family=Press+Start+2P&display=swap">
+<style>
+/* Бір ғана түнгі ойын стилі. Орналасуы: HUD үстінде, әлем ортада, терезелер үстінен ашылады */
+:root{--bg:#120e1f;--panel:#1f1933;--ink:#f1edff;--muted:#a59dc4;--line:#443966;--accent:#6d4df2;--gold:#ffd54a;--ok:#4dff9a;--bad:#ff6b7a;--code:#0f0b1c;
+  --pixel:'Press Start 2P',monospace;--body:'Inter','Segoe UI',sans-serif;--mono:'JetBrains Mono',Consolas,monospace;color-scheme:dark}
+*{box-sizing:border-box}
+html,body{height:100%;margin:0;overflow:hidden}
+body{background:var(--bg);color:var(--ink);font:15px/1.55 var(--body)}
+#game{display:flex;flex-direction:column;height:100%;position:relative}
+button{font:600 14px var(--body);color:var(--ink);background:var(--panel);border:2px solid var(--line);border-radius:4px;padding:8px 14px;cursor:pointer;box-shadow:0 3px 0 #0006}
+button:hover{border-color:var(--gold)}
+button:active{transform:translateY(2px);box-shadow:0 1px 0 #0006}
+button:disabled{cursor:default;opacity:.75}
+button.primary{background:var(--accent);border-color:#a48cff}
+:focus-visible{outline:2px solid var(--gold);outline-offset:2px}
+canvas{image-rendering:pixelated}
+[hidden]{display:none!important}
+
+#hud{display:flex;gap:6px 18px;align-items:center;flex-wrap:wrap;padding:8px 12px;background:var(--panel);border-bottom:3px solid var(--line)}
+#who{font:11px var(--pixel);color:var(--gold)}
+#rank{font-size:12px;color:var(--muted)}
+.xp{width:100px;height:7px;background:var(--code);border:1px solid var(--line)} #xpbar{display:block;height:100%;background:var(--ok);width:0}
+#hearts{color:var(--bad);font-size:18px;letter-spacing:2px}
+#tracker{flex:1;min-width:180px;font-size:13px} #tracker b{color:var(--gold);margin-right:6px} #tracker small{color:var(--muted)}
+#hud button{padding:4px 10px}
+#stage{flex:1;min-height:0;position:relative}
+#world{display:block;width:100%;height:100%;touch-action:none;outline:none}
+#banner,#prompt{position:absolute;left:50%;transform:translateX(-50%);background:#120e1fe6;border:2px solid var(--gold);padding:7px 14px;text-align:center;width:max-content;max-width:calc(100% - 32px);pointer-events:none}
+#banner{top:12px;font:11px/1.8 var(--pixel);color:var(--gold)}
+#prompt{bottom:12px;font-size:13px}
+#pad{display:none;position:absolute;left:12px;bottom:calc(60px + env(safe-area-inset-bottom,0px));grid-template-columns:repeat(3,46px);grid-template-rows:repeat(3,46px);user-select:none;-webkit-user-select:none}
+#pad button{padding:0;touch-action:none;background:#1f1933d9}
+#action{display:none;position:absolute;right:16px;bottom:calc(80px + env(safe-area-inset-bottom,0px));width:64px;height:64px;border-radius:50%;font-size:24px}
+@media (pointer:coarse),(max-width:700px){#pad{display:grid}#action{display:block}}
+
+#modal{position:absolute;inset:0;z-index:5;overflow:auto;padding:16px}
+#modal.dialog{display:flex;align-items:flex-end;justify-content:center;background:#0006}
+#modal.battle,#modal.title{display:flex;background:#120e1ff0}
+#modal.title .box,#modal.battle .box{margin:auto}
+#modal.book{background:var(--bg)}
+.box{width:100%;max-width:620px;background:var(--panel);border:3px solid var(--line);box-shadow:0 0 0 3px #000,0 12px 40px #000a;border-radius:4px;padding:18px}
+.speaker{font:11px/1.8 var(--pixel);color:var(--gold);margin-bottom:10px;display:flex;gap:14px;flex-wrap:wrap}
+.speaker .bar{color:var(--ok)} .speaker .lives{color:var(--bad);margin-left:auto}
+.say{min-height:52px;font-size:16px} .say p{margin:0}
+.row{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}
+.title .box{text-align:center;max-width:480px} .title .row{justify-content:center}
+h1{font:clamp(24px,7vw,38px)/1.5 var(--pixel);margin:4px 0 8px;color:var(--ink);text-shadow:4px 4px 0 var(--accent)} h1 b{color:var(--gold)}
+label{display:block;font-size:13px;color:var(--muted);margin:14px 0 4px}
+input{font:600 16px var(--body);width:100%;max-width:260px;text-align:center;padding:9px;background:var(--code);color:var(--ink);border:2px solid var(--line);border-radius:4px}
+.dim{color:var(--muted);font-size:13px}
+.options{margin-top:10px;display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:8px}
+.options button{font:600 15px var(--mono);white-space:pre-wrap}
+.options button.right{border-color:var(--ok);color:var(--ok);opacity:1} .options button.wrong{border-color:var(--bad);color:var(--bad);opacity:1}
+.good{color:var(--ok)} .oops{color:var(--bad)}
+
+.bookhead{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;max-width:1100px;margin:0 auto 12px}
+.bookhead small{color:var(--muted)} h2{font:13px/1.8 var(--pixel);margin:2px 0 0;color:var(--gold)}
+.book>.card,.book>.row{max-width:700px;margin:10px auto}
+.spread{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.1fr);gap:16px;max-width:1100px;margin:0 auto;align-items:start}
+.page{display:flex;flex-direction:column;gap:10px;min-width:0}
+.page .row{margin-top:0}
+#scene{width:100%;height:auto;aspect-ratio:200/110;max-width:100%;border:3px solid var(--line);border-radius:4px;background:var(--code)}
+.trial{font:600 12px var(--mono);color:var(--gold);min-height:16px;margin-top:-6px}
+.card{background:var(--panel);border:2px solid var(--line);border-radius:4px;padding:12px;min-width:0}
+.card p{margin:6px 0 0} summary{cursor:pointer;font-weight:600}
+.cmds{margin:10px 0 0;padding-left:18px;font-size:13px}
+code{font-family:var(--mono);color:#b9d4ff;font-size:.95em}
+pre{background:var(--code);border:1px solid var(--line);border-radius:4px;padding:10px 12px;overflow-x:auto;font:13px/1.6 var(--mono);margin:8px 0 0;tab-size:4}
+.console{margin:0;max-height:140px;overflow:auto;white-space:pre-wrap;overflow-wrap:anywhere}
+.msg{border:2px solid var(--line);border-radius:4px;padding:10px 12px;background:var(--panel)}
+.msg p{margin:4px 0 0} .msg.ok{border-color:var(--ok)} .msg.ok b{color:var(--ok)} .msg.bad{border-color:var(--bad)} .msg.bad b{color:var(--bad)}
+.editor{display:grid;grid-template-columns:36px minmax(0,1fr);background:var(--code);border:3px solid var(--line);border-radius:4px;height:min(420px,56vh);min-height:240px;overflow:hidden}
+.gutter{overflow:hidden;text-align:right;padding:10px 6px 40px 0;color:var(--muted);font:14px/22px var(--mono);border-right:1px solid var(--line);user-select:none}
+.gutter div.on{background:#ffd54a33;color:var(--ink)} .gutter div.err{background:var(--bad);color:var(--code)}
+.area{position:relative;min-width:0}
+.area textarea,.area pre{position:absolute;inset:0;margin:0;padding:10px 12px;border:0;border-radius:0;font:14px/22px var(--mono);white-space:pre;tab-size:4;letter-spacing:0;font-variant-ligatures:none}
+.area pre{background:none;overflow:hidden;pointer-events:none}
+.area textarea{background:transparent;color:transparent;caret-color:var(--ink);resize:none;overflow:auto;width:100%;height:100%;z-index:1}
+.area textarea:focus-visible{outline-offset:-2px}
+.area textarea::selection{background:#6d4df266;color:transparent}
+.keys button{font-family:var(--mono);padding:3px 10px}
+.kw{color:#d6a2ff} .st{color:#86e3b0} .nu{color:#ffbd7a} .cm{color:#827aa5} .fn{color:#8cc0ff}
+@media (max-width:760px){.spread{grid-template-columns:minmax(0,1fr)}.editor{height:300px}#modal{padding:12px}}
+
+.board{max-width:1000px;margin:0 auto}
+.board .scroll{overflow-x:auto;border:2px solid var(--line);border-radius:4px}
+.board table{border-collapse:collapse;width:100%;background:var(--panel);min-width:620px}
+.board th,.board td{padding:9px 12px;text-align:left;border-bottom:1px solid var(--line);white-space:nowrap}
+.board th{color:var(--muted);font-size:12px;font-weight:600;background:var(--code)}
+.board .num{text-align:right} .board tr.me td{background:#6d4df233}
+.lvl{display:inline-block;min-width:34px;text-align:center;font:11px var(--pixel);color:var(--code);background:var(--gold);border-radius:3px;padding:5px 6px}
+.dot{display:inline-block;width:9px;height:9px;border-radius:50%;background:#6b6488;margin-right:8px}
+.dot.on{background:var(--ok);box-shadow:0 0 6px var(--ok)}
+.board .name{font-weight:600}
+.bar{display:inline-block;vertical-align:middle;width:90px;height:8px;background:var(--code);border:1px solid var(--line);margin-right:8px}
+.bar i{display:block;height:100%;background:var(--ok)}
+</style>
+</head>
+<body>
+<div id="game">
+  <div id="hud">
+    <div><div id="who"></div><div id="rank"></div></div>
+    <div class="xp" aria-label="Тәжірибе"><span id="xpbar"></span></div>
+    <div id="hearts"></div>
+    <div id="tracker"></div>
+    <button id="players">👥 Қатысушылар</button>
+    <button id="grimoire">📖 Кітап</button>
+    <button id="mute" aria-label="Дыбыс">🔊</button>
+  </div>
+  <div id="stage">
+    <canvas id="world" tabindex="0" aria-label="Ойын әлемі"></canvas>
+    <div id="banner" hidden></div>
+    <div id="prompt" hidden></div>
+    <div id="pad" aria-label="Жүру батырмалары">
+      <span></span><button data-dir="0,-1" aria-label="Жоғары">▲</button><span></span>
+      <button data-dir="-1,0" aria-label="Солға">◀</button><span></span><button data-dir="1,0" aria-label="Оңға">▶</button>
+      <span></span><button data-dir="0,1" aria-label="Төмен">▼</button><span></span>
+    </div>
+    <button id="action" aria-label="Сөйлесу">✦</button>
+  </div>
+  <div id="modal" hidden></div>
+</div>
+<script>
+/* Ойыншыларды қадағалау баптауы. Нұсқаулық: README.txt → "ОЙЫНШЫЛАРДЫ ҚАДАҒАЛАУ".
+   dbUrl бос болса — ойын бұрынғыдай жеке жұмыс істейді, ешнәрсе жіберілмейді. */
+window.QUEST_CONFIG = {
+  dbUrl: 'https://yenlikcsharp-default-rtdb.firebaseio.com',      // мысалы: 'https://my-quest-default-rtdb.europe-west1.firebasedatabase.app'
+  teacherPin: 'yenlik2026'  // мұғалім бетіне кіру коды (бос болса — код сұралмайды)
+};
+
+</script>
+<script>
+/* Ойыншының прогресін мұғалімнің тақтасына жібереді (Firebase Realtime Database, REST). */
+(function () {
+'use strict';
+const C = window.QUEST_CONFIG || {};
+const base = String(C.dbUrl || '').replace(/\/+$/, '');
+const PID = 'csharp-quest-pid';
+let pid = '';
+try { pid = localStorage.getItem(PID) || ''; } catch (e) {}
+if (!pid) {
+  pid = Math.random().toString(36).slice(2, 10) + Date.now().toString(36);
+  try { localStorage.setItem(PID, pid); } catch (e) {}
+}
+let snap = null, timer = 0;
+async function send() {
+  timer = 0;
+  if (!base || !snap) return;
+  let d = null;
+  try { d = snap(); } catch (e) {}
+  if (!d) return;
+  d.t = Date.now();
+  try { await fetch(base + '/players/' + pid + '.json', { method: 'PUT', body: JSON.stringify(d), keepalive: true }); } catch (e) {}
+}
+window.Sync = {
+  enabled: !!base,
+  /* прогресс өзгергенде шақырылады: 2 секундта бір реттен артық жібермейді */
+  push(fn) { snap = fn; if (base && !timer) timer = setTimeout(send, 2000); },
+  pid,
+  now: send,
+  async list() {
+    const r = await fetch(base + '/players.json', { cache: 'no-store' });
+    if (!r.ok) throw new Error('HTTP ' + r.status);
+    const d = (await r.json()) || {};
+    return Object.keys(d).map(id => Object.assign({ id }, d[id])).filter(x => x && typeof x === 'object');
+  }
+};
+if (base) {
+  setInterval(send, 20000); // «онлайн» белгісі үшін
+  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') send(); });
+}
+})();
+
+</script>
+<script>
+/* C# тілінің оқуға арналған ықшам интерпретаторы: лексер → парсер → тип тексеру → орындау */
+(function (root) {
+'use strict';
+
+class CsError extends Error {
+  constructor(msg, line, kind) { super(msg); this.line = line || 1; this.kind = kind || 'compile'; }
+}
+const fail = (m, l) => { throw new CsError(m, l, 'compile'); };
+const crash = (m, l) => { throw new CsError(m, l, 'runtime'); };
+
+/* ───────── Лексер ───────── */
+const KEYWORDS = new Set(['int','double','bool','string','char','void','var','if','else','for','while','do','foreach','in','break','continue','return','true','false','new','switch','case','default','static','class','using','public','private','const','null']);
+const PUNCT = ['++','--','+=','-=','*=','/=','%=','==','!=','<=','>=','&&','||','=>','+','-','*','/','%','=','<','>','!','(',')','{','}','[',']',';',',','.','?',':'];
+const ESC = { n: '\n', t: '\t', '\\': '\\', '"': '"', "'": "'", r: '\r', '0': '\0' };
+
+function lex(src, startLine) {
+  const out = [];
+  let i = 0, line = startLine || 1;
+  const push = (type, value, extra) => out.push(Object.assign({ type, value, line }, extra));
+  while (i < src.length) {
+    const c = src[i];
+    if (c === '\n') { line++; i++; continue; }
+    if (/\s/.test(c)) { i++; continue; }
+    if (src.startsWith('//', i)) { while (i < src.length && src[i] !== '\n') i++; continue; }
+    if (src.startsWith('/*', i)) {
+      const end = src.indexOf('*/', i + 2);
+      if (end < 0) fail('Түсініктеме жабылмаған: */ белгісі жетіспейді.', line);
+      line += src.slice(i, end).split('\n').length - 1; i = end + 2; continue;
+    }
+    if (c === '$' && src[i + 1] === '"') {
+      i += 2;
+      const parts = []; let text = '';
+      for (;;) {
+        if (i >= src.length || src[i] === '\n') fail('Мәтін жабылмаған: соңында " тырнақшасы керек.', line);
+        const d = src[i];
+        if (d === '"') { i++; break; }
+        if (d === '\\') { if (!(src[i + 1] in ESC)) fail('Белгісіз escape таңбасы: \\' + src[i + 1], line); text += ESC[src[i + 1]]; i += 2; continue; }
+        if (d === '{' && src[i + 1] === '{') { text += '{'; i += 2; continue; }
+        if (d === '}' && src[i + 1] === '}') { text += '}'; i += 2; continue; }
+        if (d === '}') fail('$"..." ішінде артық } жақшасы тұр.', line);
+        if (d === '{') {
+          let depth = 0, j = i + 1, colon = -1, q = false, inStr = '';
+          for (; j < src.length && src[j] !== '\n'; j++) {
+            const e = src[j];
+            if (inStr) { if (e === '\\') j++; else if (e === inStr) inStr = ''; continue; }
+            if (e === '"' || e === "'") inStr = e;
+            else if (e === '(' || e === '[') depth++;
+            else if (e === ')' || e === ']') depth--;
+            else if (e === '?') q = true;
+            else if (e === ':' && depth === 0 && !q && colon < 0) colon = j;
+            else if (e === '}' && depth === 0) break;
+          }
+          if (src[j] !== '}') fail('$"..." ішіндегі { жақшасы жабылмаған.', line);
+          parts.push(text); text = '';
+          parts.push({ src: src.slice(i + 1, colon < 0 ? j : colon), format: colon < 0 ? null : src.slice(colon + 1, j), line });
+          i = j + 1; continue;
+        }
+        text += d; i++;
+      }
+      parts.push(text);
+      push('interp', parts); continue;
+    }
+    if (c === '"' || c === "'") {
+      let s = ''; i++;
+      for (;;) {
+        if (i >= src.length || src[i] === '\n') fail(c === '"' ? 'Мәтін жабылмаған: соңында " тырнақшасы керек.' : "Таңба жабылмаған: соңында ' керек.", line);
+        if (src[i] === c) { i++; break; }
+        if (src[i] === '\\') { if (!(src[i + 1] in ESC)) fail('Белгісіз escape таңбасы: \\' + src[i + 1], line); s += ESC[src[i + 1]]; i += 2; continue; }
+        s += src[i++];
+      }
+      if (c === "'" && s.length !== 1) fail("Бір тырнақша ' ' ішіне тек бір таңба жазылады. Мәтін үшін \" \" қолданыңыз.", line);
+      push(c === '"' ? 'string' : 'char', s); continue;
+    }
+    if (/[0-9]/.test(c)) {
+      const m = /^\d+(\.\d+)?/.exec(src.slice(i));
+      i += m[0].length;
+      if (i < src.length && /[\p{L}_]/u.test(src[i])) fail('Санға әріп жабысып тұр: ' + m[0] + src[i] + '. Айнымалы аты саннан басталмайды.', line);
+      if (!m[1] && Number(m[0]) > 2147483647) fail('Сан int үшін тым үлкен: ' + m[0], line);
+      push(m[1] ? 'double' : 'int', Number(m[0])); continue;
+    }
+    if (/[\p{L}_]/u.test(c)) {
+      const m = /^[\p{L}_][\p{L}\p{N}_]*/u.exec(src.slice(i));
+      i += m[0].length;
+      push(KEYWORDS.has(m[0]) ? 'kw' : 'id', m[0]); continue;
+    }
+    const p = PUNCT.find(x => src.startsWith(x, i));
+    if (!p) {
+      if (c === ';' || c === '；') fail('Қате таңба. Кәдімгі ; қойыңыз.', line);
+      fail('Түсініксіз таңба: ' + c, line);
+    }
+    push('p', p); i += p.length;
+  }
+  out.push({ type: 'eof', value: '', line });
+  return out;
+}
+
+/* ───────── Парсер ───────── */
+const TYPES = ['int','double','bool','string','char','void','var'];
+
+function parse(src) {
+  const toks = lex(src);
+  let pos = 0, depth = 0;
+  const peek = (n) => toks[Math.min(pos + (n || 0), toks.length - 1)];
+  const is = (v, n) => { const t = peek(n); return (t.type === 'p' || t.type === 'kw') && t.value === v; };
+  const next = () => toks[pos++] || toks[toks.length - 1];
+  const eat = (v) => is(v) ? (pos++, true) : false;
+  const prevLine = () => (toks[pos - 1] || toks[0]).line;
+  function expect(v, hint) {
+    if (is(v)) return next();
+    const t = peek();
+    if (v === ';') fail('Жол соңында ; (нүктелі үтір) жетіспейді.', prevLine());
+    fail(hint || ('Мұнда «' + v + '» болуы керек' + (t.type === 'eof' ? ', бірақ код аяқталып қалды.' : ', ал сіз «' + tokText(t) + '» жаздыңыз.')), t.type === 'eof' ? prevLine() : t.line);
+  }
+  const tokText = (t) => t.type === 'string' ? '"' + t.value + '"' : t.type === 'interp' ? '$"..."' : String(t.value);
+  function ident(what) {
+    const t = peek();
+    if (t.type === 'id') return next().value;
+    if (t.type === 'kw') fail('«' + t.value + '» — C# тілінің кілт сөзі, оны ' + (what || 'ат') + ' ретінде қолдануға болмайды.', t.line);
+    fail('Мұнда ' + (what || 'ат') + ' жазылуы керек.', t.line);
+  }
+  const isTypeStart = () => peek().type === 'kw' && TYPES.includes(peek().value);
+  function parseType() {
+    let t = next().value;
+    if (is('[')) { next(); expect(']'); if (t === 'var' || t === 'void') fail('«' + t + '[]» деген тип жоқ. Мысалы, int[] деп жазыңыз.', prevLine()); t += '[]'; }
+    return t;
+  }
+
+  function statement() {
+    if (++depth > 80) fail('Код тым терең кірістірілген.', peek().line);
+    try { return statementInner(); } finally { depth--; }
+  }
+  function statementInner() {
+    const t = peek(), line = t.line;
+    if (is('{')) return block();
+    if (eat(';')) return { k: 'empty', line };
+    if (is('const')) { next(); if (!isTypeStart()) fail('const сөзінен кейін тип керек: const int N = 5;', line); const d = declaration(); d.isConst = true; expect(';'); return d; }
+    if (isTypeStart()) { const d = declaration(); expect(';'); return d; }
+    if (eat('if')) {
+      expect('(', 'if сөзінен кейін шарт жақша ( ) ішінде жазылады.');
+      const cond = expr(); expect(')');
+      const then = body(); let els = null;
+      if (eat('else')) els = body();
+      return { k: 'if', cond, then, els, line };
+    }
+    if (is('else')) fail('else алдында if жоқ. if-тен кейін артық ; немесе жақша қатесін тексеріңіз.', line);
+    if (eat('while')) {
+      expect('(', 'while сөзінен кейін шарт жақша ( ) ішінде жазылады.');
+      const cond = expr(); expect(')');
+      return { k: 'while', cond, body: body(), line };
+    }
+    if (eat('do')) {
+      const b = body(); expect('while', 'do блогынан кейін while (шарт); жазылады.'); expect('(');
+      const cond = expr(); expect(')'); expect(';');
+      return { k: 'do', cond, body: b, line };
+    }
+    if (eat('for')) {
+      expect('(', 'for сөзінен кейін ( ) жақшасы керек: for (int i = 0; i < 5; i++)');
+      let init = null, cond = null; const step = [];
+      if (!is(';')) init = isTypeStart() ? declaration() : { k: 'exprstmt', expr: expr(), line };
+      expect(';', 'for ішіндегі бөліктер ; арқылы бөлінеді: for (int i = 0; i < 5; i++)');
+      if (!is(';')) cond = expr();
+      expect(';', 'for ішіндегі бөліктер ; арқылы бөлінеді: for (int i = 0; i < 5; i++)');
+      if (!is(')')) do { step.push(expr()); } while (eat(','));
+      expect(')');
+      return { k: 'for', init, cond, step, body: body(), line };
+    }
+    if (eat('foreach')) {
+      expect('(');
+      if (!isTypeStart()) fail('foreach былай жазылады: foreach (int x in массив)', line);
+      const type = parseType(), name = ident('айнымалы аты');
+      expect('in', 'foreach ішінде in сөзі керек: foreach (int x in массив)');
+      const seq = expr(); expect(')');
+      return { k: 'foreach', type, name, seq, body: body(), line };
+    }
+    if (eat('switch')) return switchStmt(line);
+    if (eat('break')) { expect(';'); return { k: 'break', line }; }
+    if (eat('continue')) { expect(';'); return { k: 'continue', line }; }
+    if (eat('return')) {
+      const value = is(';') ? null : expr(); expect(';');
+      return { k: 'return', value, line };
+    }
+    if (t.type === 'id' && ['For','If','While','Else','Int','Bool','String_','Foreach','Return'].includes(t.value)) fail('C# үлкен-кіші әріпті ажыратады: «' + t.value + '» емес, «' + t.value.toLowerCase() + '» деп жазыңыз.', line);
+    const e = expr(); expect(';');
+    return { k: 'exprstmt', expr: e, line };
+  }
+  function body() {
+    if (isTypeStart() || is('const')) fail('Айнымалыны жариялау үшін { } блогы керек.', peek().line);
+    if (peek().type === 'eof') fail('Мұнда команда немесе { } блогы жетіспейді.', prevLine());
+    return statement();
+  }
+  function block() {
+    const line = peek().line; expect('{');
+    const list = [];
+    while (!is('}')) {
+      if (peek().type === 'eof') fail('Жабатын } жақшасы жетіспейді ({ ' + line + '-жолда ашылған).', prevLine());
+      list.push(statement());
+    }
+    next();
+    return { k: 'block', list, line };
+  }
+  function declaration() {
+    const line = peek().line, type = parseType(), decls = [];
+    do {
+      const dl = peek().line, name = ident('айнымалы аты');
+      let init = null;
+      if (eat('=')) init = is('{') ? arrayLiteral(type) : expr();
+      decls.push({ name, init, line: dl });
+    } while (eat(','));
+    return { k: 'decl', type, decls, line };
+  }
+  function arrayLiteral(type) {
+    const line = peek().line;
+    if (!type.endsWith('[]')) fail('{ } тізімі тек массивке беріледі: int[] a = { 1, 2, 3 };', line);
+    return { k: 'newarr', elem: type.slice(0, -2), size: null, items: items(), line };
+  }
+  function items() {
+    expect('{'); const list = [];
+    while (!is('}')) { list.push(expr()); if (!eat(',')) break; }
+    expect('}'); return list;
+  }
+  function switchStmt(line) {
+    expect('('); const value = expr(); expect(')'); expect('{');
+    const sections = [];
+    while (!eat('}')) {
+      const labels = [];
+      while (is('case') || is('default')) {
+        if (eat('case')) labels.push(expr()); else { next(); labels.push(null); }
+        expect(':', 'case мәнінен кейін : қойылады.');
+      }
+      if (!labels.length) fail('switch ішінде case немесе default болуы керек.', peek().line);
+      const list = [];
+      while (!is('case') && !is('default') && !is('}')) {
+        if (peek().type === 'eof') fail('switch-тің } жақшасы жетіспейді.', prevLine());
+        list.push(statement());
+      }
+      sections.push({ labels, list, line: prevLine() });
+    }
+    return { k: 'switch', value, sections, line };
+  }
+
+  /* өрнектер: приоритет бойынша */
+  function expr() {
+    if (++depth > 120) fail('Өрнек тым күрделі.', peek().line);
+    try {
+      const left = ternary();
+      const t = peek();
+      if (t.type === 'p' && ['=','+=','-=','*=','/=','%='].includes(t.value)) {
+        next();
+        if (left.k !== 'var' && left.k !== 'index') fail('«' + t.value + '» белгісінің сол жағында айнымалы тұруы керек.', t.line);
+        return { k: 'assign', op: t.value, target: left, value: expr(), line: t.line };
+      }
+      return left;
+    } finally { depth--; }
+  }
+  function ternary() {
+    const c = binary(0);
+    if (is('?')) {
+      const line = next().line, a = expr(); expect(':'); const b = expr();
+      return { k: 'cond', c, a, b, line };
+    }
+    return c;
+  }
+  const LEVELS = [['||'], ['&&'], ['==','!='], ['<','>','<=','>='], ['+','-'], ['*','/','%']];
+  function binary(level) {
+    if (level === LEVELS.length) return unary();
+    let left = binary(level + 1);
+    while (peek().type === 'p' && LEVELS[level].includes(peek().value)) {
+      const op = next();
+      left = { k: 'bin', op: op.value, l: left, r: binary(level + 1), line: op.line };
+    }
+    return left;
+  }
+  function unary() {
+    const t = peek();
+    if (is('!') || is('-') || is('+')) { next(); return { k: 'unary', op: t.value, e: unary(), line: t.line }; }
+    if (is('++') || is('--')) { next(); return incdec(t.value, unary(), true, t.line); }
+    if (is('(') && peek(1).type === 'kw' && ['int','double','char'].includes(peek(1).value) && is(')', 2)) {
+      next(); const type = next().value; next();
+      return { k: 'cast', type, e: unary(), line: t.line };
+    }
+    return postfix();
+  }
+  function incdec(op, target, prefix, line) {
+    if (target.k !== 'var' && target.k !== 'index') fail(op + ' тек айнымалыға қолданылады.', line);
+    return { k: 'incdec', op, target, prefix, line };
+  }
+  function args() {
+    const list = [];
+    if (!is(')')) do { list.push(expr()); } while (eat(','));
+    expect(')', 'Жабатын ) жақшасы жетіспейді.');
+    return list;
+  }
+  function postfix() {
+    let e = primary();
+    for (;;) {
+      const t = peek();
+      if (eat('.')) {
+        const nt = peek();
+        if (nt.type !== 'id' && nt.type !== 'kw') fail('Нүктеден кейін ат жазылуы керек.', nt.line);
+        const name = next().value;
+        if (eat('(')) e = { k: 'method', obj: e, name, args: args(), line: nt.line };
+        else e = { k: 'member', obj: e, name, line: nt.line };
+      } else if (eat('[')) {
+        const index = expr(); expect(']');
+        e = { k: 'index', obj: e, index, line: t.line };
+      } else if (is('(')) {
+        if (e.k !== 'var') fail('Мұнда ( жақшасы артық.', t.line);
+        next(); e = { k: 'call', name: e.name, args: args(), line: e.line };
+      } else if (is('++') || is('--')) {
+        next(); e = incdec(t.value, e, false, t.line);
+      } else return e;
+    }
+  }
+  function primary() {
+    const t = next(), line = t.line;
+    switch (t.type) {
+      case 'int': case 'double': case 'string': case 'char': return { k: 'lit', t: t.type, v: t.value, line };
+      case 'interp': return { k: 'interp', line, parts: t.value.map(p => typeof p === 'string' ? p : { e: subExpr(p), format: p.format }) };
+      case 'id': return { k: 'var', name: t.value, line };
+      case 'kw':
+        if (t.value === 'true' || t.value === 'false') return { k: 'lit', t: 'bool', v: t.value === 'true', line };
+        if ((t.value === 'int' || t.value === 'string') && is('.')) return { k: 'var', name: t.value, line };
+        if (t.value === 'new') {
+          if (!isTypeStart()) fail('new сөзінен кейін тип жазылады: new int[5]', line);
+          const elem = next().value;
+          expect('[', 'Массив былай құрылады: new int[5]');
+          let size = null, list = null;
+          if (!is(']')) size = expr();
+          expect(']');
+          if (is('{')) list = items();
+          if (!size && !list) fail('Массив өлшемін немесе элементтерін көрсетіңіз: new int[5] не new int[] {1, 2}', line);
+          return { k: 'newarr', elem, size, items: list, line };
+        }
+        break;
+      case 'p':
+        if (t.value === '(') { const e = expr(); expect(')', 'Жабатын ) жақшасы жетіспейді.'); return { k: 'paren', e, line }; }
+        break;
+      case 'eof': fail('Код аяқталмай қалды.', prevLine());
+    }
+    fail('Мұнда «' + tokText(t) + '» күтпеген жерде тұр.', line);
+  }
+  function subExpr(p) {
+    const saved = toks.splice(0, toks.length, ...lex(p.src, p.line)), at = pos;
+    pos = 0;
+    try {
+      const e = expr();
+      if (peek().type !== 'eof') fail('$"..." ішіндегі { } жақшасында артық таңба бар.', p.line);
+      return e;
+    } finally { toks.splice(0, toks.length, ...saved); pos = at; }
+  }
+
+  /* жоғарғы деңгей: командалар, әдістер, немесе class Program { static void Main() } */
+  const main = [], methods = [];
+  function modifiers() { let any = false; while (is('static') || is('public') || is('private')) { next(); any = true; } return any; }
+  function methodAhead() {
+    let n = 0;
+    if (!(peek().type === 'kw' && TYPES.includes(peek().value))) return false;
+    n = 1;
+    if (is('[', n)) n += 2;
+    return peek(n).type === 'id' && is('(', n + 1);
+  }
+  function method() {
+    const line = peek().line, ret = parseType(), name = ident('әдіс аты');
+    if (ret === 'var') fail('Әдіс типі var бола алмайды.', line);
+    expect('(');
+    const params = [];
+    if (!is(')')) do {
+      if (!isTypeStart()) fail('Параметрдің типін көрсетіңіз: (int x)', peek().line);
+      const type = parseType();
+      if (type === 'var' || type === 'void') fail('Параметр типі «' + type + '» бола алмайды.', prevLine());
+      params.push({ type, name: ident('параметр аты') });
+    } while (eat(','));
+    expect(')');
+    return { ret, name, params, body: block(), line, at: main.length };
+  }
+  while (is('using')) { while (!is(';') && peek().type !== 'eof') next(); expect(';'); }
+  while (peek().type !== 'eof') {
+    const had = modifiers();
+    if (eat('class')) {
+      ident('класс аты'); expect('{');
+      while (!eat('}')) {
+        if (peek().type === 'eof') fail('class-тың } жақшасы жетіспейді.', prevLine());
+        modifiers();
+        if (!methodAhead()) fail('Бұл ойында class ішіне тек әдістер жазылады.', peek().line);
+        const m = method();
+        if (m.name === 'Main') main.push(...m.body.list); else { m.at = 0; methods.push(m); }
+      }
+    } else if (methodAhead()) methods.push(method());
+    else {
+      if (had) fail('static/public сөзінен кейін әдіс жазылуы керек.', peek().line);
+      if (is('}')) fail('Артық } жақшасы тұр.', peek().line);
+      main.push(statement());
+    }
+  }
+  return { main, methods };
+}
+
+/* ───────── Тип тексеру ───────── */
+const has = (o, k) => !!o && Object.prototype.hasOwnProperty.call(o, k);
+const numeric = (t) => t === 'int' || t === 'double' || t === 'char';
+const assignable = (to, from) => to === from || (to === 'double' && (from === 'int' || from === 'char')) || (to === 'int' && from === 'char');
+const promote = (a, b) => (a === 'double' || b === 'double') ? 'double' : 'int';
+
+function check(prog, opts) {
+  const features = new Set(), methods = new Map(), called = new Set();
+  let loopDepth = 0, breakDepth = 0, current = null;
+  const newScope = (parent, boundary) => ({ vars: new Map(), inner: new Set(), parent, boundary: !!boundary });
+  function declare(sc, name, type, line, isConst) {
+    for (let s = sc; s; s = s.boundary ? null : s.parent)
+      if (s.vars.has(name)) fail('«' + name + '» айнымалысы бұрын жарияланған. Типін қайта жазбай, жай ғана мән беріңіз.', line);
+    if (sc.inner.has(name)) fail('«' + name + '» аты ішкі блокта қолданылған. Басқа ат беріңіз.', line);
+    for (let s = sc.boundary ? null : sc.parent; s; s = s.boundary ? null : s.parent) s.inner.add(name);
+    const v = { type, isConst: !!isConst };
+    sc.vars.set(name, v);
+    return v;
+  }
+  function lookup(sc, name, line) {
+    for (let s = sc; s; s = s.parent) if (s.vars.has(name)) return s.vars.get(name);
+    fail('«' + name + '» деген айнымалы жоқ. Алдымен жариялаңыз (мысалы: int ' + name + ' = 0;) және әріптерін тексеріңіз.', line);
+  }
+  for (const m of prog.methods) {
+    if (methods.has(m.name)) fail('«' + m.name + '» әдісі екі рет жазылған.', m.line);
+    if (has(opts.api, m.name)) fail('«' + m.name + '» — ойынның дайын командасы. Өз әдісіңізге басқа ат беріңіз.', m.line);
+    methods.set(m.name, m); features.add('method');
+  }
+
+  function expr(e, sc) { e.type = infer(e, sc); return e.type; }
+  function value(e, sc) {
+    const t = expr(e, sc);
+    if (t === 'void') fail('Бұл әдіс ештеңе қайтармайды (void), оның нәтижесін қолдануға болмайды.', e.line);
+    return t;
+  }
+  function need(e, sc, type, what) {
+    const t = value(e, sc);
+    if (!assignable(type, t)) fail(what + ' «' + type + '» болуы керек, ал мұнда «' + t + '».', e.line);
+    return t;
+  }
+  function infer(e, sc) {
+    switch (e.k) {
+      case 'lit': return e.t;
+      case 'paren': return expr(e.e, sc);
+      case 'interp':
+        features.add('interp');
+        for (const p of e.parts) if (typeof p !== 'string') {
+          const t = value(p.e, sc);
+          if (p.format !== null && !(/^[Ff]\d?$/.test(p.format) && numeric(t))) fail('Бұл ойында тек {сан:F2} пішімі қолданылады.', e.line);
+        }
+        return 'string';
+      case 'var': return lookup(sc, e.name, e.line).type;
+      case 'unary': {
+        const t = value(e.e, sc);
+        if (e.op === '!') { if (t !== 'bool') fail('! белгісі тек bool мәніне қолданылады.', e.line); return 'bool'; }
+        if (!numeric(t)) fail('«' + e.op + '» белгісі тек санға қолданылады.', e.line);
+        return t === 'double' ? 'double' : 'int';
+      }
+      case 'cast': {
+        const t = value(e.e, sc);
+        if (!numeric(t)) fail('«' + t + '» типін (' + e.type + ') типіне түрлендіруге болмайды.', e.line);
+        e.to = e.to || e.type; return e.to;
+      }
+      case 'bin': {
+        const a = value(e.l, sc), b = value(e.r, sc), op = e.op;
+        const bad = () => fail('«' + op + '» амалын «' + a + '» және «' + b + '» типтеріне қолдануға болмайды.', e.line);
+        if (op === '&&' || op === '||') { if (a !== 'bool' || b !== 'bool') bad(); return 'bool'; }
+        if (op === '==' || op === '!=') { if (!(a === b || (numeric(a) && numeric(b)))) bad(); return 'bool'; }
+        if (op === '+' && (a === 'string' || b === 'string')) return 'string';
+        if (!numeric(a) || !numeric(b)) bad();
+        return ['<','>','<=','>='].includes(op) ? 'bool' : promote(a, b);
+      }
+      case 'cond': {
+        need(e.c, sc, 'bool', 'Шарт');
+        const a = value(e.a, sc), b = value(e.b, sc);
+        if (assignable(a, b)) return a;
+        if (assignable(b, a)) return b;
+        fail('?: операторының екі нәтижесі бір типті болуы керек.', e.line);
+      }
+      case 'assign': {
+        const t = target(e.target, sc);
+        const v = value(e.value, sc);
+        if (e.op === '=') {
+          if (!assignable(t, v)) fail('«' + t + '» типіне «' + v + '» мәнін меншіктеуге болмайды.' + (t === 'int' && v === 'double' ? ' (int) арқылы түрлендіріңіз.' : ''), e.line);
+        } else if (!(e.op === '+=' && t === 'string') && !(numeric(t) && numeric(v) && t !== 'char' && assignable(t, v))) {
+          fail('«' + e.op + '» амалын «' + t + '» және «' + v + '» типтеріне қолдануға болмайды.', e.line);
+        }
+        return t;
+      }
+      case 'incdec': {
+        const t = target(e.target, sc);
+        if (!numeric(t)) fail(e.op + ' тек сан типіне қолданылады.', e.line);
+        return t;
+      }
+      case 'newarr': {
+        features.add('array');
+        if (e.elem === 'var' || e.elem === 'void') fail('Мұндай массив болмайды.', e.line);
+        if (e.size) need(e.size, sc, 'int', 'Массив өлшемі');
+        if (e.items) for (const it of e.items) need(it, sc, e.elem, 'Массив элементі');
+        if (e.size && e.items && !(e.size.k === 'lit' && e.size.v === e.items.length)) fail('Массив өлшемі элементтер санына сәйкес келмейді.', e.line);
+        return e.elem + '[]';
+      }
+      case 'index': {
+        const o = value(e.obj, sc);
+        need(e.index, sc, 'int', 'Индекс');
+        if (o === 'string') return 'char';
+        if (!o.endsWith('[]')) fail('[ ] индексі тек массив пен мәтінге қолданылады.', e.line);
+        return o.slice(0, -2);
+      }
+      case 'member': {
+        if (e.obj.k === 'var' && e.obj.name === 'int' && (e.name === 'MaxValue' || e.name === 'MinValue')) { e.obj.type = 'static'; return 'int'; }
+        const o = value(e.obj, sc);
+        if (e.name === 'Length' && (o === 'string' || o.endsWith('[]'))) return 'int';
+        if (e.name === 'length') fail('C#-та Length бас әріппен жазылады.', e.line);
+        fail('«' + o + '» типінде «' + e.name + '» деген қасиет жоқ.', e.line);
+      }
+      case 'method': return methodCall(e, sc);
+      case 'call': {
+        const m = methods.get(e.name);
+        const types = e.args.map(a => value(a, sc));
+        if (m) {
+          if (types.length !== m.params.length) fail('«' + e.name + '» әдісіне ' + m.params.length + ' аргумент керек, ал сіз ' + types.length + ' бердіңіз.', e.line);
+          m.params.forEach((p, i) => { if (!assignable(p.type, types[i])) fail('«' + e.name + '» әдісінің ' + (i + 1) + '-аргументі «' + p.type + '» болуы керек.', e.line); });
+          if (current !== m) called.add(m.name);
+          return m.ret;
+        }
+        if (has(opts.api, e.name)) {
+          const def = opts.api[e.name], params = def.params || [];
+          if (types.length !== params.length) fail(e.name + '() командасына ' + params.length + ' аргумент керек, ал сіз ' + types.length + ' бердіңіз.', e.line);
+          params.forEach((p, i) => { if (!assignable(p, types[i])) fail(e.name + '() командасының ' + (i + 1) + '-аргументі «' + p + '» болуы керек.', e.line); });
+          return def.ret || 'void';
+        }
+        const close = [...methods.keys(), ...Object.keys(opts.api || {})].find(n => n.toLowerCase() === e.name.toLowerCase());
+        fail('«' + e.name + '» деген әдіс жоқ.' + (close ? ' Мүмкін «' + close + '» шығар? Үлкен-кіші әріп маңызды.' : ''), e.line);
+      }
+    }
+    fail('Бұл құрылым ойында қолдау таппайды.', e.line);
+  }
+  function target(e, sc) {
+    if (e.k === 'var') {
+      const v = lookup(sc, e.name, e.line);
+      if (v.isConst) fail('«' + e.name + '» — const (тұрақты), оны өзгертуге болмайды.', e.line);
+      if (v.isLoopVar) fail('foreach айнымалысын өзгертуге болмайды.', e.line);
+      return (e.type = v.type);
+    }
+    const t = expr(e, sc);
+    if (e.obj.type === 'string') fail('Мәтіннің таңбасын өзгертуге болмайды.', e.line);
+    return t;
+  }
+  function methodCall(e, sc) {
+    const name = e.name;
+    if (e.obj.k === 'var' && ['Console','Math','Convert','int','string'].includes(e.obj.name)) {
+      const types = e.args.map(a => value(a, sc));
+      e.static = e.obj.name;
+      if (e.static === 'Console') {
+        if (name === 'WriteLine' && types.length <= 1) return 'void';
+        if (name === 'Write' && types.length === 1) return 'void';
+        if (name === 'WriteLine' || name === 'Write') fail('Бұл ойында Console.' + name + ' бір ғана мән алады. Біріктіру үшін + немесе $"..." қолданыңыз.', e.line);
+        if (name === 'ReadLine') fail('Бұл ойында ReadLine қолданылмайды: мәндерді айнымалыға өзіңіз жазыңыз.', e.line);
+        fail('Console.' + name + ' жоқ. Console.WriteLine деп жазыңыз (W және L бас әріп).', e.line);
+      }
+      if (e.static === 'Math') {
+        const allNum = types.every(numeric);
+        if (allNum && (name === 'Max' || name === 'Min') && types.length === 2) return promote(types[0], types[1]);
+        if (allNum && name === 'Abs' && types.length === 1) return types[0] === 'double' ? 'double' : 'int';
+        if (allNum && name === 'Pow' && types.length === 2) return 'double';
+        if (allNum && name === 'Sqrt' && types.length === 1) return 'double';
+        fail('Math.' + name + ' дұрыс шақырылмаған (бар әдістер: Max, Min, Abs, Pow, Sqrt).', e.line);
+      }
+      if (e.static === 'Convert' && name === 'ToString' && types.length === 1) return 'string';
+      if (e.static === 'Convert' && name === 'ToInt32' && types.length === 1) return 'int';
+      if (e.static === 'int' && name === 'Parse' && types[0] === 'string' && types.length === 1) return 'int';
+      fail('«' + e.static + '.' + name + '» ойында жоқ.', e.line);
+    }
+    if (e.obj.k === 'var' && e.obj.name === 'console') fail('Console бас C әрпімен жазылады.', e.line);
+    const o = value(e.obj, sc);
+    e.args.forEach(a => value(a, sc));
+    if (name === 'ToString' && !e.args.length) return 'string';
+    if (o === 'string' && !e.args.length && (name === 'ToUpper' || name === 'ToLower')) return 'string';
+    if (o === 'string' && name === 'Contains' && e.args.length === 1 && (e.args[0].type === 'string' || e.args[0].type === 'char')) return 'bool';
+    fail('«' + o + '» типінде «' + name + '» әдісі жоқ.', e.line);
+  }
+
+  function stmt(s, sc) {
+    switch (s.k) {
+      case 'empty': return;
+      case 'block': { const inner = newScope(sc); s.list.forEach(x => stmt(x, inner)); return; }
+      case 'decl':
+        for (const d of s.decls) {
+          let type = s.type;
+          if (type === 'void') fail('void типті айнымалы болмайды.', d.line);
+          if (type === 'var') {
+            if (!d.init) fail('var қолданғанда бірден мән беру керек: var x = 5;', d.line);
+            if (s.decls.length > 1) fail('var арқылы тек бір айнымалы жарияланады.', d.line);
+            type = value(d.init, sc);
+          } else if (d.init) {
+            const t = value(d.init, sc);
+            if (!assignable(type, t)) fail('«' + type + ' ' + d.name + '» айнымалысына «' + t + '» мәнін беруге болмайды.' + (type === 'int' && t === 'string' ? ' Санды тырнақшасыз жазыңыз.' : ''), d.line);
+          }
+          if (s.isConst && !d.init) fail('const айнымалыға мән беру міндетті.', d.line);
+          d.type = type;
+          if (type.endsWith('[]')) features.add('array');
+          features.add('variable');
+          declare(sc, d.name, type, d.line, s.isConst);
+        }
+        return;
+      case 'exprstmt': {
+        const e = s.expr;
+        if (!['assign','incdec','call','method'].includes(e.k)) fail((e.k === 'var' && has(opts.api, e.name)) || (e.k === 'var' && methods.has(e.name)) ? 'Әдісті шақыру үшін жақша керек: ' + e.name + '();' : 'Бұл жол команда емес. Мәнді айнымалыға меншіктеңіз немесе әдіс шақырыңыз.', s.line);
+        expr(e, sc); return;
+      }
+      case 'if':
+        features.add('if');
+        need(s.cond, sc, 'bool', 'if шарты');
+        stmt(s.then, newScope(sc));
+        if (s.els) stmt(s.els, newScope(sc));
+        return;
+      case 'while': case 'do':
+        need(s.cond, sc, 'bool', 'while шарты');
+        loop(s.k, () => stmt(s.body, newScope(sc))); return;
+      case 'for': {
+        const inner = newScope(sc);
+        if (s.init) stmt(s.init, inner);
+        if (s.cond) need(s.cond, inner, 'bool', 'for шарты');
+        for (const x of s.step) {
+          if (!['assign','incdec','call','method'].includes(x.k)) fail('for-дың үшінші бөлігінде i++ сияқты амал болуы керек.', s.line);
+          expr(x, inner);
+        }
+        loop('for', () => stmt(s.body, newScope(inner))); return;
+      }
+      case 'foreach': {
+        const seq = value(s.seq, sc);
+        if (seq !== 'string' && !seq.endsWith('[]')) fail('foreach тек массивті немесе мәтінді аралайды.', s.line);
+        const el = seq === 'string' ? 'char' : seq.slice(0, -2);
+        const type = s.type === 'var' ? el : s.type;
+        if (!assignable(type, el)) fail('Массив элементтері «' + el + '», ал сіз «' + type + '» деп жаздыңыз.', s.line);
+        const inner = newScope(sc);
+        declare(inner, s.name, type, s.line).isLoopVar = true;
+        loop('foreach', () => stmt(s.body, newScope(inner))); return;
+      }
+      case 'switch': {
+        features.add('switch');
+        const t = value(s.value, sc), inner = newScope(sc), seen = new Set();
+        breakDepth++;
+        for (const sec of s.sections) {
+          for (const l of sec.labels) {
+            if (l && l.k !== 'lit' && !(l.k === 'unary' && l.e.k === 'lit')) fail('case мәні тұрақты болуы керек.', l.line);
+            if (l) need(l, inner, t, 'case мәні');
+            const key = l ? JSON.stringify(l.k === 'lit' ? l.v : -l.e.v) : 'default';
+            if (seen.has(key)) fail('Бірдей case екі рет жазылған.', sec.line);
+            seen.add(key);
+          }
+          sec.list.forEach(x => stmt(x, inner));
+          const last = sec.list[sec.list.length - 1];
+          if (!last || !exits(last)) fail('Әр case соңында break; болуы керек.', sec.line);
+        }
+        breakDepth--; return;
+      }
+      case 'break': if (!breakDepth) fail('break тек цикл немесе switch ішінде жазылады.', s.line); return;
+      case 'continue': if (!loopDepth) fail('continue тек цикл ішінде жазылады.', s.line); return;
+      case 'return':
+        if (!current) { if (s.value) fail('Мәнді тек әдіс ішінен қайтаруға болады.', s.line); return; }
+        if (current.ret === 'void') { if (s.value) fail('void әдісі мән қайтармайды.', s.line); }
+        else { if (!s.value) fail('return сөзінен кейін «' + current.ret + '» мәні керек.', s.line); need(s.value, sc, current.ret, 'Қайтарылатын мән'); }
+        return;
+    }
+  }
+  function loop(kind, run) {
+    features.add(kind === 'do' ? 'while' : kind); features.add('loop');
+    if (loopDepth) features.add('nested');
+    loopDepth++; breakDepth++;
+    run();
+    loopDepth--; breakDepth--;
+  }
+  const exits = (s) => s.k === 'break' || s.k === 'return' || s.k === 'continue' || (s.k === 'block' && s.list.some(exits)) || (s.k === 'if' && !!s.els && exits(s.then) && exits(s.els));
+  const hasBreak = (s) => !!s && (s.k === 'break' || (s.k === 'block' && s.list.some(hasBreak)) || (s.k === 'if' && (hasBreak(s.then) || hasBreak(s.els))));
+  function returns(s) {
+    switch (s.k) {
+      case 'return': return true;
+      case 'block': return s.list.some(returns);
+      case 'if': return !!s.els && returns(s.then) && returns(s.els);
+      case 'while': return s.cond.k === 'lit' && s.cond.v === true && !hasBreak(s.body);
+      case 'switch': return s.sections.some(x => x.labels.includes(null)) && s.sections.every(x => x.list.some(returns));
+      default: return false;
+    }
+  }
+
+  const top = newScope(null);
+  const methodScopes = [];
+  const snapshot = () => { const s = newScope(null); top.vars.forEach((v, k) => s.vars.set(k, v)); return s; };
+  for (let i = 0; i <= prog.main.length; i++) {
+    for (const m of prog.methods) if (m.at === i) methodScopes.push([m, snapshot()]);
+    if (i < prog.main.length) stmt(prog.main[i], top);
+  }
+  for (const [m, outer] of methodScopes) {
+    current = m;
+    const sc = newScope(outer, true);
+    m.params.forEach(p => declare(sc, p.name, p.type, m.line));
+    m.body.list.forEach(x => stmt(x, sc));
+    if (m.ret !== 'void' && !returns(m.body)) fail('«' + m.name + '» әдісі барлық жағдайда мән қайтаруы (return) керек.', m.line);
+    current = null;
+  }
+  if ([...methods.keys()].some(n => called.has(n))) features.add('call');
+  return { features, methods };
+}
+
+/* ───────── Орындау ───────── */
+const LIMIT = { steps: 100000, output: 6000, moves: 400, depth: 200, array: 10000 };
+const BREAK = { s: 'break' }, CONTINUE = { s: 'continue' };
+
+function format(v, type) {
+  if (type === 'bool') return v ? 'True' : 'False';
+  if (type === 'double') return Number.isNaN(v) ? 'NaN' : v === Infinity ? '∞' : v === -Infinity ? '-∞' : String(v);
+  if (type.endsWith('[]')) return 'System.' + ({ int: 'Int32', double: 'Double', bool: 'Boolean', string: 'String', char: 'Char' })[type.slice(0, -2)] + '[]';
+  return String(v);
+}
+const num = (v, t) => t === 'char' ? v.charCodeAt(0) : v;
+function convert(v, from, to) {
+  if (from === to) return v;
+  if (to === 'double') return num(v, from);
+  if (to === 'int') {
+    const n = num(v, from);
+    if (!(n > -2147483649 && n < 2147483648)) return -2147483648;
+    return Math.trunc(n) | 0;
+  }
+  if (to === 'char') return String.fromCharCode(Math.trunc(num(v, from)) & 0xffff);
+  return v;
+}
+
+function execute(prog, info, opts) {
+  const events = [];
+  let out = '', steps = 0, depth = 0, moves = 0, line = 1;
+  const world = opts.world || {};
+  const tick = (l) => {
+    if (l) line = l;
+    if (++steps > LIMIT.steps) crash('Цикл тоқтамай жатыр (шексіз цикл). Шартты және санауышты (i++) тексеріңіз.', line);
+  };
+  const env = (parent) => ({ vars: new Map(), parent });
+  const find = (en, name) => { for (let e = en; e; e = e.parent) if (e.vars.has(name)) return e.vars.get(name); return null; };
+  const globals = env(null);
+
+  function write(text, l) {
+    out += text;
+    if (out.length > LIMIT.output) crash('Консольге тым көп мәтін шықты. Цикл шартын тексеріңіз.', l);
+    events.push({ type: 'out', text, line: l });
+  }
+  function str(s, l) { if (s.length > LIMIT.output) crash('Мәтін тым ұзарып кетті.', l); return s; }
+
+  function apiCall(name, args, l) {
+    const def = opts.api[name], quiet = def.ret && def.ret !== 'void';
+    if (!quiet && ++moves > LIMIT.moves) crash('Командалар тым көп орындалды. Цикл шартын тексеріңіз.', l);
+    const result = def.run(world, args, (m) => crash(m, l));
+    if (!quiet) events.push({ type: 'call', name, args, state: JSON.parse(JSON.stringify(world)), line: l });
+    return Array.isArray(result) ? result.slice() : result;
+  }
+
+  /* сол жақ мән (айнымалы не массив элементі) */
+  function ref(e, en) {
+    if (e.k === 'var') {
+      const cell = find(en, e.name);
+      if (!cell) crash('«' + e.name + '» айнымалысы әлі құрылмаған.', e.line);
+      return {
+        get: () => { if (cell.v === undefined) crash('«' + e.name + '» айнымалысына мән берілмеген.', e.line); return cell.v; },
+        set: (v) => { cell.v = v; }
+      };
+    }
+    const arr = ev(e.obj, en), i = convert(ev(e.index, en), e.index.type, 'int');
+    bounds(arr, i, e.line);
+    return { get: () => arr[i], set: (v) => { arr[i] = v; } };
+  }
+  function bounds(a, i, l) {
+    if (i < 0 || i >= a.length) crash('Индекс шекарадан шығып кетті (IndexOutOfRangeException): индекс ' + i + ', ал ұзындық ' + a.length + '. Индекстер 0-ден ' + (a.length - 1) + '-ге дейін.', l);
+  }
+  function arith(op, a, b, type, l) {
+    if (type === 'double') return op === '+' ? a + b : op === '-' ? a - b : op === '*' ? a * b : op === '/' ? a / b : a % b;
+    if ((op === '/' || op === '%') && b === 0) crash('Нөлге бөлуге болмайды (DivideByZeroException).', l);
+    if (op === '+') return (a + b) | 0;
+    if (op === '-') return (a - b) | 0;
+    if (op === '*') return Math.imul(a, b);
+    if (op === '/') return (a / b) | 0;
+    return (a % b) | 0;
+  }
+
+  function ev(e, en) {
+    switch (e.k) {
+      case 'lit': return e.v;
+      case 'paren': return ev(e.e, en);
+      case 'var': return ref(e, en).get();
+      case 'interp': return str(e.parts.map(p => {
+        if (typeof p === 'string') return p;
+        const v = ev(p.e, en);
+        if (p.format !== null) return num(v, p.e.type).toFixed(p.format.length > 1 ? Number(p.format.slice(1)) : 2);
+        return format(v, p.e.type);
+      }).join(''), e.line);
+      case 'unary': {
+        const v = ev(e.e, en);
+        if (e.op === '!') return !v;
+        const n = num(v, e.e.type);
+        if (e.op === '+') return n;
+        return e.type === 'double' ? -n : (-n) | 0;
+      }
+      case 'cast': return convert(ev(e.e, en), e.e.type, e.to);
+      case 'bin': {
+        const op = e.op, a = ev(e.l, en);
+        if (op === '&&') return a && ev(e.r, en);
+        if (op === '||') return a || ev(e.r, en);
+        const b = ev(e.r, en), at = e.l.type, bt = e.r.type;
+        if (e.type === 'string') return str(format(a, at) + format(b, bt), e.line);
+        const x = numeric(at) ? num(a, at) : a, y = numeric(bt) ? num(b, bt) : b;
+        switch (op) {
+          case '==': return x === y;
+          case '!=': return x !== y;
+          case '<': return x < y;
+          case '>': return x > y;
+          case '<=': return x <= y;
+          case '>=': return x >= y;
+        }
+        return arith(op, x, y, e.type, e.line);
+      }
+      case 'cond': { const pick = ev(e.c, en) ? e.a : e.b; return convert(ev(pick, en), pick.type, e.type); }
+      case 'assign': {
+        const r = ref(e.target, en), t = e.target.type;
+        let v;
+        if (e.op === '=') v = convert(ev(e.value, en), e.value.type, t);
+        else {
+          const old = r.get(), rhs = ev(e.value, en);
+          if (t === 'string') v = str(old + format(rhs, e.value.type), e.line);
+          else v = arith(e.op[0], old, num(rhs, e.value.type), t, e.line);
+        }
+        r.set(v); return v;
+      }
+      case 'incdec': {
+        const r = ref(e.target, en), t = e.target.type, old = r.get();
+        const n = num(old, t) + (e.op === '++' ? 1 : -1);
+        const v = t === 'double' ? n : t === 'char' ? String.fromCharCode(n & 0xffff) : n | 0;
+        r.set(v);
+        return e.prefix ? v : old;
+      }
+      case 'newarr': {
+        const elem = e.elem;
+        if (e.items) return e.items.map(it => convert(ev(it, en), it.type, elem));
+        const n = ev(e.size, en);
+        const len = convert(n, e.size.type, 'int');
+        if (len < 0 || len > LIMIT.array) crash('Массив өлшемі 0 мен ' + LIMIT.array + ' аралығында болуы керек.', e.line);
+        return new Array(len).fill(elem === 'string' ? '' : elem === 'bool' ? false : elem === 'char' ? '\0' : 0);
+      }
+      case 'index': {
+        const o = ev(e.obj, en), i = convert(ev(e.index, en), e.index.type, 'int');
+        bounds(o, i, e.line);
+        return o[i];
+      }
+      case 'member':
+        if (e.obj.type === 'static') return e.name === 'MaxValue' ? 2147483647 : -2147483648;
+        return ev(e.obj, en).length;
+      case 'method': return methodCall(e, en);
+      case 'call': {
+        const m = info.methods.get(e.name);
+        if (!m) {
+          const def = opts.api[e.name];
+          tick(e.line);
+          return apiCall(e.name, e.args.map((a, i) => convert(ev(a, en), a.type, def.params[i])), e.line);
+        }
+        const inner = env(globals);
+        m.params.forEach((p, i) => inner.vars.set(p.name, { v: convert(ev(e.args[i], en), e.args[i].type, p.type) }));
+        tick(e.line);
+        if (++depth > LIMIT.depth) crash('Әдіс өзін тым көп шақырды (StackOverflowException). Тоқтау шартын тексеріңіз.', e.line);
+        const sig = list(m.body.list, inner);
+        depth--;
+        return sig && sig.s === 'return' ? sig.v : undefined;
+      }
+    }
+  }
+  function methodCall(e, en) {
+    const vals = () => e.args.map(a => ev(a, en));
+    if (e.static) {
+      const v = vals(), t = e.args.map(a => a.type);
+      if (e.static === 'Console') {
+        const text = v.length ? (t[0].endsWith('[]') && t[0] !== 'char[]' ? format(v[0], t[0]) : t[0] === 'char[]' ? v[0].join('') : format(v[0], t[0])) : '';
+        write(e.name === 'WriteLine' ? text + '\n' : text, e.line);
+        return;
+      }
+      if (e.static === 'Math') {
+        const n = v.map((x, i) => num(x, t[i]));
+        if (e.name === 'Abs' && e.type === 'int' && n[0] === -2147483648) crash('Math.Abs: мән тым үлкен (OverflowException).', e.line);
+        return Math[e.name.toLowerCase()](...n);
+      }
+      if (e.name === 'ToString') return format(v[0], t[0]);
+      if (t[0] === 'string') {
+        if (!/^\s*[+-]?\d+\s*$/.test(v[0]) || Math.abs(Number(v[0])) > 2147483647) crash('«' + v[0] + '» мәтінін санға айналдыру мүмкін емес (FormatException).', e.line);
+        return Number(v[0]) | 0;
+      }
+      if (t[0] === 'bool') return v[0] ? 1 : 0;
+      const x = num(v[0], t[0]), f = Math.floor(x), diff = x - f;
+      return (diff > 0.5 ? f + 1 : diff < 0.5 ? f : (f % 2 === 0 ? f : f + 1)) | 0;
+    }
+    const o = ev(e.obj, en), v = vals();
+    if (e.name === 'ToString') return format(o, e.obj.type);
+    if (e.name === 'ToUpper') return o.toUpperCase();
+    if (e.name === 'ToLower') return o.toLowerCase();
+    return o.includes(v[0]);
+  }
+
+  function list(stmts, en) {
+    for (const s of stmts) { const sig = run(s, en); if (sig) return sig; }
+    return null;
+  }
+  function run(s, en) {
+    tick(s.line);
+    switch (s.k) {
+      case 'block': return list(s.list, env(en));
+      case 'decl':
+        for (const d of s.decls) {
+          const cell = { v: undefined };
+          if (d.init) cell.v = convert(ev(d.init, en), d.init.type, d.type);
+          en.vars.set(d.name, cell);
+        }
+        return null;
+      case 'exprstmt': ev(s.expr, en); return null;
+      case 'if':
+        if (ev(s.cond, en)) return run(s.then, env(en));
+        return s.els ? run(s.els, env(en)) : null;
+      case 'while':
+        while (ev(s.cond, en)) {
+          tick(s.line);
+          const sig = run(s.body, env(en));
+          if (sig === BREAK) break;
+          if (sig && sig !== CONTINUE) return sig;
+        }
+        return null;
+      case 'do':
+        do {
+          tick(s.line);
+          const sig = run(s.body, env(en));
+          if (sig === BREAK) break;
+          if (sig && sig !== CONTINUE) return sig;
+        } while (ev(s.cond, en));
+        return null;
+      case 'for': {
+        const inner = env(en);
+        if (s.init) run(s.init, inner);
+        while (!s.cond || ev(s.cond, inner)) {
+          tick(s.line);
+          const sig = run(s.body, env(inner));
+          if (sig === BREAK) break;
+          if (sig && sig !== CONTINUE) return sig;
+          for (const x of s.step) ev(x, inner);
+        }
+        return null;
+      }
+      case 'foreach': {
+        const seq = ev(s.seq, en);
+        const el = s.seq.type === 'string' ? 'char' : s.seq.type.slice(0, -2);
+        const type = s.type === 'var' ? el : s.type;
+        for (let i = 0; i < seq.length; i++) {
+          tick(s.line);
+          const inner = env(en);
+          inner.vars.set(s.name, { v: convert(seq[i], el, type) });
+          const sig = run(s.body, inner);
+          if (sig === BREAK) break;
+          if (sig && sig !== CONTINUE) return sig;
+        }
+        return null;
+      }
+      case 'switch': {
+        const v = ev(s.value, en), t = s.value.type;
+        const same = (l) => l && (numeric(t) ? num(ev(l, en), l.type) === num(v, t) : ev(l, en) === v);
+        const sec = s.sections.find(x => x.labels.some(same)) || s.sections.find(x => x.labels.includes(null));
+        if (!sec) return null;
+        const sig = list(sec.list, env(en));
+        return sig === BREAK ? null : sig;
+      }
+      case 'break': return BREAK;
+      case 'continue': return CONTINUE;
+      case 'return': return { s: 'return', v: s.value ? convert(ev(s.value, en), s.value.type, currentRet(s)) : undefined };
+      default: return null;
+    }
+  }
+  const retTypes = new Map();
+  (function mapReturns() {
+    const walk = (node, ret) => {
+      if (!node || typeof node !== 'object') return;
+      if (Array.isArray(node)) return node.forEach(n => walk(n, ret));
+      if (node.k === 'return') retTypes.set(node, ret);
+      for (const key of ['list', 'then', 'els', 'body', 'sections']) if (node[key]) walk(node[key], ret);
+    };
+    for (const m of prog.methods) walk(m.body, m.ret);
+  })();
+  function currentRet(s) { return retTypes.get(s) || s.value.type; }
+
+  let error = null;
+  try { list(prog.main, globals); }
+  catch (err) {
+    if (err instanceof CsError) error = err;
+    else if (err instanceof RangeError) error = new CsError('Әдіс өзін тым көп шақырды (StackOverflowException).', line, 'runtime');
+    else throw err;
+  }
+  return { events, output: out, error, features: info.features, world };
+}
+
+function runCSharp(source, opts) {
+  opts = opts || {};
+  try {
+    const prog = parse(source);
+    const info = check(prog, opts);
+    return execute(prog, info, opts);
+  } catch (err) {
+    let e = err;
+    if (!(e instanceof CsError)) {
+      if (e instanceof RangeError) e = new CsError('Код тым күрделі, оны жеңілдетіңіз.', 1, 'compile');
+      else e = new CsError('Бұл кодты оқу мүмкін болмады. Жақшалар мен ; белгілерін тексеріңіз.', 1, 'compile');
+    }
+    return { events: [], output: '', error: e, features: new Set(), world: opts.world || {} };
+  }
+}
+
+const api = { runCSharp };
+if (typeof module !== 'undefined' && module.exports) module.exports = api;
+else root.CSharp = api;
+})(typeof window !== 'undefined' ? window : globalThis);
+
+</script>
+<script>
+/* Аймақтар, квесттер, Баг сұрақтары және квестті тексеру (графикасыз, таза логика) */
+(function (root) {
+'use strict';
+const CSharp = typeof module !== 'undefined' && module.exports ? require('./engine.js') : root.CSharp;
+const L = (...a) => a.join('\n');
+const NEED = { for: 'for циклі', while: 'while циклі', loop: 'цикл', nested: 'цикл ішінде цикл', if: 'if шарты', variable: 'айнымалы', interp: '$"..." мәтіні', array: 'массив', foreach: 'foreach', method: 'өз әдісіңіз', call: 'әдісті шақыру' };
+
+/* ───── Аймақтар мен мұғалімдердің сабақтары ───── */
+const ZONES = [
+{ id: 'village', name: 'Ауыл', topic: 'Командалар', teacher: 'Ақсақал',
+  intro: 'Баг атты вирус патшалықтың бүкіл кодын бүлдірді! Біз саған C# сиқырын үйретеміз.',
+  lesson: ['C# сиқыры командалардан тұрады. Олар жоғарыдан төмен қарай бірінен соң бірі орындалады.', 'Әр команданың соңына ; қойылады. Үлкен-кіші әріп маңызды.', 'Console.WriteLine("мәтін"); — дауыстап айту. Мәтін қос тырнақшаға алынады.'],
+  example: L('Console.WriteLine("Сәлем!");', 'LightLamp();   // команданы шақыру') },
+{ id: 'market', name: 'Базар', topic: 'Айнымалылар', teacher: 'Көпес',
+  intro: 'Базарда бағалар күнде өзгереді. Санды есте сақтау үшін айнымалы керек.',
+  lesson: ['Айнымалы — мән сақтайтын аты бар қорап: int price = 10;', 'int — бүтін сан, double — бөлшек сан, string — мәтін, bool — true/false.', '$"Сәлем, {name}!" — мәтін ішіне айнымалы қою. / — бүтін бөлу, % — қалдық.'],
+  example: L('int apples = 5;', 'int total = apples * 20;', 'string name = "Аян";', 'Console.WriteLine($"{name}: {total}");') },
+{ id: 'forest', name: 'Орман', topic: 'if / else', teacher: 'Орманшы',
+  intro: 'Орманда әрқашан дұрыс шешім қабылдау керек. Мұнда шарт операторы көмектеседі.',
+  lesson: ['if (шарт) { ... } — шарт ақиқат болса орындалады, әйтпесе else блогы.', 'Салыстыру: == != < > <= >=. Біріктіру: && (және), || (немесе), ! (емес).', 'Бірнеше нұсқа болса else if жазылады.'],
+  example: L('int t = 5;', 'if (t < 0)', '{', '    Console.WriteLine("аяз");', '}', 'else if (t < 20)', '{', '    Console.WriteLine("салқын");', '}', 'else', '{', '    Console.WriteLine("жылы");', '}') },
+{ id: 'river', name: 'Өзен', topic: 'for циклі', teacher: 'Құрылысшы',
+  intro: 'Бір команданы жүз рет жазу — азап. for циклі оны өзі қайталайды.',
+  lesson: ['for (бастапқы мән; шарт; қадам) — қайталау саны белгілі цикл.', 'for (int i = 0; i < 5; i++) — i 0,1,2,3,4 болады, блок 5 рет орындалады.', 'i айнымалысын цикл ішінде пайдалануға болады.'],
+  example: L('int sum = 0;', 'for (int i = 1; i <= 10; i++)', '{', '    sum += i;', '}', 'Console.WriteLine(sum);   // 55') },
+{ id: 'cave', name: 'Үңгір', topic: 'while циклі', teacher: 'Кенші',
+  intro: 'Үңгірдегі құбыжыққа неше соққы керегін ешкім білмейді. while дәл осыған арналған.',
+  lesson: ['while (шарт) { ... } — шарт ақиқат болып тұрғанша қайталайды.', 'Қайталау саны алдын ала белгісіз болса қолданылады.', 'Цикл ішінде бірдеңе өзгеруі керек, әйтпесе цикл шексіз болады.'],
+  example: L('int n = 3;', 'while (n > 0)', '{', '    Console.WriteLine(n);', '    n--;', '}') },
+{ id: 'farm', name: 'Егістік', topic: 'Кірістірілген цикл', teacher: 'Диқан',
+  intro: 'Егістік — қатарлар мен бағандар. Цикл ішіне тағы бір цикл жазамыз.',
+  lesson: ['Сыртқы циклдің әр айналымында ішкі цикл басынан аяғына дейін толық орындалады.', 'Әдетте сыртқы цикл — қатар (row), ішкі цикл — баған (col).', 'Нөмірлеу 0-ден басталады.'],
+  example: L('for (int row = 0; row < 3; row++)', '{', '    for (int col = 0; col < 4; col++)', '    {', '        Console.Write("#");', '    }', '    Console.WriteLine();', '}') },
+{ id: 'treasury', name: 'Қазына', topic: 'Массивтер', teacher: 'Қазынашы',
+  intro: 'Мұнда жүздеген кілт пен асыл тас бар. Оларды массивте сақтаймыз.',
+  lesson: ['int[] a = { 4, 8, 15 }; — бір типті бірнеше мән.', 'a[0] — бірінші элемент, a.Length — элементтер саны.', 'foreach (int x in a) — барлық элементті кезекпен алады.'],
+  example: L('int[] a = { 4, 8, 15 };', 'foreach (int x in a)', '{', '    Console.WriteLine(x);', '}') },
+{ id: 'castle', name: 'Баг қамалы', topic: 'Әдістер', teacher: 'Ұстаз сиқыршы',
+  intro: 'Соңғы сынақ. Өз сиқырларыңды жасауды үйрен — оларды әдіс дейміз.',
+  lesson: ['Әдіс — аты бар код бөлігі. Бір рет жазып, қанша рет болса да шақырасың.', 'void — тек іс орындайды. bool, int және т.б. — return арқылы мән қайтарады.', 'Жақшадағы параметр әдіске мән жеткізеді: bool IsBig(int x)'],
+  example: L('bool IsBig(int x)', '{', '    return x > 100;', '}', 'void Shout()', '{', '    Console.WriteLine("Алға!");', '}', 'if (IsBig(500)) Shout();') }
+];
+
+/* ───── Квесттер ───── */
+const cmd = (ret, params, run) => ({ ret, params, run });
+const act = (run, params) => cmd('void', params || [], run);
+const ask = (ret, key) => cmd(ret, [], (s) => s[key]);
+const lines = (out) => out.replace(/\n$/, '').split('\n').map(x => x.trimEnd());
+const wantOut = (res, text) => lines(res.output).join('\n') === text ? null : 'Күткенім: «' + text + '», ал естігенім: «' + (res.output.trim() || 'үнсіздік') + '».';
+
+function fieldQuest(pattern) {
+  return {
+    api: {
+      Rows: ask('int', 'rows'), Cols: ask('int', 'cols'),
+      Plant: act((s, [r, c], fail) => {
+        if (r < 0 || c < 0 || r >= s.rows || c >= s.cols) fail('Plant(' + r + ', ' + c + '): мұндай тор жоқ. Қатар 0..' + (s.rows - 1) + ', баған 0..' + (s.cols - 1) + '.');
+        if (s.planted.includes(r + ',' + c)) fail('(' + r + ', ' + c + ') торына екі рет еккелі тұрсыз.');
+        s.planted.push(r + ',' + c);
+      }, ['int', 'int'])
+    },
+    check: (s) => {
+      for (let r = 0; r < s.rows; r++) for (let c = 0; c < s.cols; c++) {
+        const should = pattern(r, c), done = s.planted.includes(r + ',' + c);
+        if (should && !done) return '(' + r + ', ' + c + ') торы бос қалды.';
+        if (!should && done) return '(' + r + ', ' + c + ') торына егуге болмайды еді.';
+      }
+      return null;
+    }
+  };
+}
+
+const QUESTS = [
+{ id: 'gate', zone: 0, name: 'Қақпаның құпиясөзі', who: 'Қақпашы', scene: 'gate',
+  story: 'Тоқта! Қақпа тек құпиясөзді естігенде ашылады. Дауыстап айт: Ашыл, қақпа!',
+  task: 'Консольге дәл осы сөзді шығарыңыз: Ашыл, қақпа!',
+  cmds: [['Console.WriteLine("...");', 'дауыстап айту']],
+  scenarios: [{ open: false }], api: {},
+  check: (s, res) => wantOut(res, 'Ашыл, қақпа!'), win: (s) => { s.open = true; },
+  starter: 'Console.WriteLine("...");', solution: 'Console.WriteLine("Ашыл, қақпа!");',
+  hint: 'Тырнақшаның ішін ауыстырыңыз. Үтір мен леп белгісін ұмытпаңыз.' },
+
+{ id: 'lamps', zone: 0, name: 'Сөнген шамдар', who: 'Шамшы', scene: 'lamps',
+  story: 'Баг көшедегі үш шамды да сөндіріп кетті. Қараңғыда қорқамын... Үшеуін де жағып берші!',
+  task: 'Үш шамның бәрін жағыңыз.',
+  cmds: [['LightLamp();', 'келесі шамды жағады']],
+  scenarios: [{ lit: 0 }],
+  api: { LightLamp: act((s, a, fail) => { if (s.lit >= 3) fail('Барлық шам жанып тұр, артық LightLamp() бар.'); s.lit++; }) },
+  check: (s) => s.lit === 3 ? null : 'Жанған шам: ' + s.lit + ' / 3.',
+  starter: 'LightLamp();\n', solution: L('LightLamp();', 'LightLamp();', 'LightLamp();'),
+  hint: 'Бір команда бір шам жағады. Оны үш рет жазыңыз, әрқайсысының соңында ; болсын.' },
+
+{ id: 'market', zone: 1, name: 'Алма саудасы', who: 'Сатушы', scene: 'market',
+  story: 'Алма аласың ба? Бағасы да, саны да күнде өзгереді. Дәл есептеп төле!',
+  task: 'Бағаны Price(), санын Count() арқылы біліп, айнымалыға сақтаңыз да, жалпы соманы төлеңіз.',
+  cmds: [['int Price()', 'бір алманың бағасы'], ['int Count()', 'алма саны'], ['Pay(сома);', 'ақша төлеу']],
+  need: ['variable'],
+  scenarios: [{ price: 12, count: 4, paid: -1 }, { price: 25, count: 3, paid: -1 }],
+  api: { Price: ask('int', 'price'), Count: ask('int', 'count'), Pay: act((s, [n], fail) => { if (s.paid >= 0) fail('Бір рет қана төленеді.'); s.paid = n; }, ['int']) },
+  check: (s) => s.paid === s.price * s.count ? null : s.paid < 0 ? 'Ақша төленген жоқ. Pay(...) шақырыңыз.' : s.count + ' алма × ' + s.price + ' теңге, ал сіз ' + s.paid + ' төледіңіз.',
+  starter: L('int price = Price();', '// санын да сақтап, төлеңіз', ''), solution: L('int price = Price();', 'int count = Count();', 'Pay(price * count);'),
+  hint: 'int count = Count(); содан кейін Pay(price * count);' },
+
+{ id: 'bread', zone: 1, name: 'Нан үлестіру', who: 'Наубайшы', scene: 'bread',
+  story: 'Пешімнен нан шықты. Балаларға тең бөліп бер, артылғанын себетке сал.',
+  task: 'Әр балаға тиетін нан санын GiveEach, артылғанын KeepRest командасына беріңіз.',
+  cmds: [['int Breads()', 'нан саны'], ['int Kids()', 'бала саны'], ['GiveEach(n);', 'әр балаға n нан'], ['KeepRest(n);', 'себетке n нан']],
+  need: ['variable'],
+  scenarios: [{ breads: 17, kids: 5, each: -1, rest: -1 }, { breads: 29, kids: 6, each: -1, rest: -1 }],
+  api: { Breads: ask('int', 'breads'), Kids: ask('int', 'kids'), GiveEach: act((s, [n]) => { s.each = n; }, ['int']), KeepRest: act((s, [n]) => { s.rest = n; }, ['int']) },
+  check: (s) => s.each !== Math.floor(s.breads / s.kids) ? s.breads + ' нан, ' + s.kids + ' бала: әр балаға тиетін сан қате.' : s.rest !== s.breads % s.kids ? 'Себеттегі артылған нан саны қате.' : null,
+  starter: L('int breads = Breads();', 'int kids = Kids();', ''), solution: L('int breads = Breads();', 'int kids = Kids();', 'GiveEach(breads / kids);', 'KeepRest(breads % kids);'),
+  hint: '/ — әрқайсысына тиетіні, % — қалдық.' },
+
+{ id: 'banner', zone: 1, name: 'Сәлемдесу туы', who: 'Жаршы', scene: 'banner',
+  story: 'Қала қонақтарды атымен қарсы алады. Туға жазу керек, бірақ кім келетінін білмеймін!',
+  task: 'PlayerName() арқылы атты алып, дәл осылай шығарыңыз: Қош келдің, АТЫ!',
+  cmds: [['string PlayerName()', 'қонақтың аты'], ['Console.WriteLine(...);', 'туға жазу']],
+  need: ['variable', 'interp'],
+  scenarios: [{ name: 'Батыр' }, { name: 'Аружан' }],
+  api: { PlayerName: ask('string', 'name') },
+  check: (s, res) => wantOut(res, 'Қош келдің, ' + s.name + '!'),
+  starter: L('string name = PlayerName();', ''), solution: L('string name = PlayerName();', 'Console.WriteLine($"Қош келдің, {name}!");'),
+  hint: 'Console.WriteLine($"Қош келдің, {name}!");' },
+
+{ id: 'guard', zone: 2, name: 'Орман күзеті', who: 'Күзетші', scene: 'guard',
+  story: 'Мен ұйықтағым келеді. Дос келсе қақпаны аш, жау келсе дабыл қақ!',
+  task: 'IsFriend() true болса OpenGate(), әйтпесе Alarm() шақырыңыз. Код әр қонақ үшін бөлек орындалады.',
+  cmds: [['bool IsFriend()', 'келген дос па?'], ['OpenGate();', 'қақпаны ашу'], ['Alarm();', 'дабыл қағу']],
+  need: ['if'],
+  scenarios: [{ friend: true, open: false, alarm: false }, { friend: false, open: false, alarm: false }],
+  api: { IsFriend: ask('bool', 'friend'), OpenGate: act((s) => { s.open = true; }), Alarm: act((s) => { s.alarm = true; }) },
+  check: (s) => s.friend ? (s.open && !s.alarm ? null : 'Дос келді: тек қақпаны ашу керек.') : (s.alarm && !s.open ? null : 'Жау келді: тек дабыл қағу керек!'),
+  starter: L('if (IsFriend())', '{', '    ', '}', ''), solution: L('if (IsFriend())', '{', '    OpenGate();', '}', 'else', '{', '    Alarm();', '}'),
+  hint: 'if блогында OpenGate(); ал else блогында Alarm();' },
+
+{ id: 'weather', zone: 2, name: 'Ауа райы киімі', who: 'Саяхатшы', scene: 'weather',
+  story: 'Орманда ауа райы құбылып тұр. Не киетінімді айтып берші.',
+  task: '0-ден төмен: WearCoat(). 0-ден 19-ға дейін: WearJacket(). 20 және жоғары: WearShirt().',
+  cmds: [['int Temperature()', 'ауа температурасы'], ['WearCoat();', 'тон кию'], ['WearJacket();', 'күрте кию'], ['WearShirt();', 'жейде кию']],
+  need: ['if'],
+  scenarios: [-7, 12, 25, 0, 20].map(t => ({ t, wear: [] })),
+  api: { Temperature: ask('int', 't'), WearCoat: act((s) => { s.wear.push('тон'); }), WearJacket: act((s) => { s.wear.push('күрте'); }), WearShirt: act((s) => { s.wear.push('жейде'); }) },
+  check: (s) => { const want = s.t < 0 ? 'тон' : s.t < 20 ? 'күрте' : 'жейде'; return s.wear.length === 1 && s.wear[0] === want ? null : 'Температура ' + s.t + '°: тек ' + want + ' кию керек, ал сізде: ' + (s.wear.join(', ') || 'ештеңе') + '.'; },
+  starter: L('int t = Temperature();', ''), solution: L('int t = Temperature();', 'if (t < 0) WearCoat();', 'else if (t < 20) WearJacket();', 'else WearShirt();'),
+  hint: 'if (t < 0) ... else if (t < 20) ... else ...' },
+
+{ id: 'bridge', zone: 3, name: 'Қираған көпір', who: 'Балықшы', scene: 'bridge',
+  story: 'Баг көпірді қиратып кетті! Өзеннің ені әртүрлі жерде әртүрлі. Тақтайларды төсеп шық.',
+  task: 'RiverWidth() санынша PlacePlank() шақырыңыз.',
+  cmds: [['int RiverWidth()', 'өзен ені'], ['PlacePlank();', 'бір тақтай төсеу']],
+  need: ['for'],
+  scenarios: [{ width: 6, planks: 0 }, { width: 9, planks: 0 }],
+  api: { RiverWidth: ask('int', 'width'), PlacePlank: act((s, a, fail) => { if (s.planks >= s.width) fail('Артық тақтай суға құлады! Өзен ені ' + s.width + '.'); s.planks++; }) },
+  check: (s) => s.planks === s.width ? null : 'Көпір жетпей тұр: ' + s.planks + ' / ' + s.width + ' тақтай.',
+  starter: L('int n = RiverWidth();', 'for (int i = 0; i < 1; i++)', '{', '    PlacePlank();', '}'), solution: L('int n = RiverWidth();', 'for (int i = 0; i < n; i++)', '{', '    PlacePlank();', '}'),
+  hint: 'Шарттағы 1 санының орнына n жазыңыз.' },
+
+{ id: 'trees', zone: 3, name: 'Бақ отырғызу', who: 'Бағбан', scene: 'trees',
+  story: 'Бес ағаш отырғызғым келеді: біріншісінің биіктігі 1, екіншісі 2, ... бесіншісі 5.',
+  task: 'for циклімен биіктігі 1-ден 5-ке дейінгі ағаштарды отырғызыңыз.',
+  cmds: [['PlantTree(h);', 'биіктігі h ағаш отырғызу']],
+  need: ['for'],
+  scenarios: [{ trees: [] }],
+  api: { PlantTree: act((s, [h], fail) => { if (s.trees.length >= 8) fail('Бақта орын қалмады!'); if (h < 1 || h > 8) fail('Ағаш биіктігі 1 мен 8 аралығында болуы керек.'); s.trees.push(h); }, ['int']) },
+  check: (s) => s.trees.join() === '1,2,3,4,5' ? null : 'Ағаштар: ' + (s.trees.join(', ') || 'жоқ') + '. Керегі: 1, 2, 3, 4, 5.',
+  starter: '', solution: L('for (int h = 1; h <= 5; h++)', '{', '    PlantTree(h);', '}'),
+  hint: 'for (int i = 1; i <= 5; i++) және PlantTree(i);' },
+
+{ id: 'vault', zone: 3, name: 'Есепші құлып', who: 'Қарт құлып', scene: 'vault',
+  story: 'Мені ашу үшін 1-ден n-ге дейінгі барлық санның қосындысын тап.',
+  task: 'LockNumber() — n саны. 1 + 2 + ... + n қосындысын есептеп, Unlock командасына беріңіз.',
+  cmds: [['int LockNumber()', 'n саны'], ['Unlock(код);', 'құлыпты ашу']],
+  need: ['for'],
+  scenarios: [{ n: 100, code: -1 }, { n: 36, code: -1 }],
+  api: { LockNumber: ask('int', 'n'), Unlock: act((s, [c], fail) => { if (s.code >= 0) fail('Бір ғана мүмкіндік бар: Unlock циклден кейін тұруы керек.'); s.code = c; }, ['int']) },
+  check: (s) => s.code === s.n * (s.n + 1) / 2 ? null : s.code < 0 ? 'Unlock(...) шақырылмады.' : 'n = ' + s.n + ': ' + s.code + ' — қате код.',
+  starter: L('int n = LockNumber();', 'int sum = 0;', ''), solution: L('int n = LockNumber();', 'int sum = 0;', 'for (int i = 1; i <= n; i++)', '{', '    sum += i;', '}', 'Unlock(sum);'),
+  hint: 'Цикл ішінде sum += i; ал Unlock(sum); циклден кейін.' },
+
+{ id: 'monster', zone: 4, name: 'Тас құбыжық', who: 'Жараланған кенші', scene: 'monster',
+  story: 'Сақ бол! Тас құбыжықтың қанша жаны бар екенін білмеймін. Құлағанша соқ!',
+  task: 'MonsterAlive() true болып тұрғанша Attack() шақырыңыз.',
+  cmds: [['bool MonsterAlive()', 'құбыжық тірі ме?'], ['Attack();', 'бір соққы']],
+  need: ['while'],
+  scenarios: [{ hp: 3, max: 3 }, { hp: 7, max: 7 }],
+  api: { MonsterAlive: cmd('bool', [], (s) => s.hp > 0), Attack: act((s, a, fail) => { if (s.hp <= 0) fail('Құбыжық құлап қалды, бос ауаны соғып тұрсыз!'); s.hp--; }) },
+  check: (s) => s.hp === 0 ? null : 'Құбыжық әлі тірі: жаны ' + s.hp + '.',
+  starter: '', solution: L('while (MonsterAlive())', '{', '    Attack();', '}'),
+  hint: 'while (MonsterAlive()) { Attack(); }' },
+
+{ id: 'crystal', zone: 4, name: 'Сиқырлы кристалл', who: 'Кристалл', scene: 'crystal',
+  story: 'Мені оятуға қуат керек. Қуатың тек екі еселене алады...',
+  task: 'power = 1-ден бастап, Needed() мәніне жеткенше (не асқанша) екі еселеп, Charge(power) шақырыңыз.',
+  cmds: [['int Needed()', 'қажетті қуат'], ['Charge(power);', 'кристалды зарядтау']],
+  need: ['while'],
+  scenarios: [{ need: 100, got: -1 }, { need: 1000, got: -1 }],
+  api: { Needed: ask('int', 'need'), Charge: act((s, [n], fail) => { if (s.got >= 0) fail('Charge бір рет қана, циклден кейін шақырылады.'); s.got = n; }, ['int']) },
+  check: (s) => { let p = 1; while (p < s.need) p *= 2; return s.got === p ? null : 'Керегі ' + s.need + ': сіз ' + (s.got < 0 ? 'зарядтамадыңыз' : s.got + ' бердіңіз') + '.'; },
+  starter: L('int power = 1;', ''), solution: L('int power = 1;', 'while (power < Needed())', '{', '    power *= 2;', '}', 'Charge(power);'),
+  hint: 'while (power < Needed()) { power *= 2; } содан кейін Charge(power);' },
+
+Object.assign({ id: 'field', zone: 5, name: 'Бидай егу', who: 'Диқанның ұлы', scene: 'field',
+  story: 'Көктем келді! Алқаптың әр торына дән себу керек.',
+  task: 'Rows() қатар, Cols() баған бар. Әр торға Plant(row, col) шақырыңыз.',
+  cmds: [['int Rows()', 'қатар саны'], ['int Cols()', 'баған саны'], ['Plant(row, col);', 'бір торға егу']],
+  need: ['nested'],
+  scenarios: [{ rows: 3, cols: 5, planted: [] }, { rows: 4, cols: 7, planted: [] }],
+  starter: L('for (int row = 0; row < Rows(); row++)', '{', '    // ішкі цикл', '}'),
+  solution: L('for (int row = 0; row < Rows(); row++)', '{', '    for (int col = 0; col < Cols(); col++)', '    {', '        Plant(row, col);', '    }', '}'),
+  hint: 'Ішіне for (int col = 0; col < Cols(); col++) жазып, Plant(row, col); шақырыңыз.' }, fieldQuest(() => true)),
+
+Object.assign({ id: 'chess', zone: 5, name: 'Шахмат бақшасы', who: 'Патша бағбаны', scene: 'field',
+  story: 'Патша гүлдерді шахмат тақтасы сияқты отырғызуды бұйырды.',
+  task: '(row + col) жұп болатын торларға ғана Plant(row, col) шақырыңыз.',
+  cmds: [['int Rows()', 'қатар саны'], ['int Cols()', 'баған саны'], ['Plant(row, col);', 'бір торға егу']],
+  need: ['nested', 'if'],
+  scenarios: [{ rows: 4, cols: 6, planted: [] }, { rows: 5, cols: 5, planted: [] }],
+  starter: '',
+  solution: L('for (int row = 0; row < Rows(); row++)', '{', '    for (int col = 0; col < Cols(); col++)', '    {', '        if ((row + col) % 2 == 0) Plant(row, col);', '    }', '}'),
+  hint: 'Екі цикл ішіне: if ((row + col) % 2 == 0) Plant(row, col);' }, fieldQuest((r, c) => (r + c) % 2 === 0)),
+
+{ id: 'chests', zone: 6, name: 'Сандық кілттері', who: 'Кілтші', scene: 'chests',
+  story: 'Сандықтарды белгілі ретпен ашу керек. Реті мына массивте жазылған.',
+  task: 'Keys() массивіндегі әр нөмірді foreach арқылы OpenChest командасына беріңіз.',
+  cmds: [['int[] Keys()', 'сандық нөмірлерінің массиві'], ['OpenChest(n);', 'n-сандықты ашу']],
+  need: ['foreach'],
+  scenarios: [{ keys: [3, 0, 2], opened: [] }, { keys: [1, 4, 0, 2, 3], opened: [] }],
+  api: { Keys: ask('int[]', 'keys'), OpenChest: act((s, [n], fail) => { if (n !== s.keys[s.opened.length]) fail('Тұзақ іске қосылды! ' + n + '-сандықтың кезегі емес.'); s.opened.push(n); }, ['int']) },
+  check: (s) => s.opened.length === s.keys.length ? null : 'Ашылған сандық: ' + s.opened.length + ' / ' + s.keys.length + '.',
+  starter: L('int[] keys = Keys();', ''), solution: L('int[] keys = Keys();', 'foreach (int k in keys)', '{', '    OpenChest(k);', '}'),
+  hint: 'foreach (int k in keys) { OpenChest(k); }' },
+
+{ id: 'gem', zone: 6, name: 'Ең үлкен алмас', who: 'Зергер', scene: 'gem',
+  story: 'Патша тәжіне ең үлкен алмас керек. Таразыдан өткізіп тап!',
+  task: 'Gems() массивіндегі ең үлкен санды тауып, TakeGem командасына беріңіз.',
+  cmds: [['int[] Gems()', 'алмастардың салмағы'], ['TakeGem(салмақ);', 'алмасты алу']],
+  need: ['array', 'loop', 'if'],
+  scenarios: [{ gems: [14, 52, 9, 77, 31], taken: -1 }, { gems: [90, 12, 45], taken: -1 }, { gems: [5, 8, 63, 64], taken: -1 }],
+  api: { Gems: ask('int[]', 'gems'), TakeGem: act((s, [n], fail) => { if (s.taken >= 0) fail('Бір ғана алмас алуға болады.'); s.taken = n; }, ['int']) },
+  check: (s) => s.taken === Math.max(...s.gems) ? null : 'Алмастар: ' + s.gems.join(', ') + '. Сіз алғаныңыз ең үлкені емес.',
+  starter: L('int[] gems = Gems();', 'int max = gems[0];', ''), solution: L('int[] gems = Gems();', 'int max = gems[0];', 'foreach (int g in gems)', '{', '    if (g > max) max = g;', '}', 'TakeGem(max);'),
+  hint: 'Әр алмасты max-пен салыстырыңыз: if (g > max) max = g;' },
+
+{ id: 'shield', zone: 7, name: 'Қамал қалқаны', who: 'Қалқан рухы', scene: 'shield',
+  story: 'Баг үш қабат қалқан құрды. Әр қабатты алдымен от, содан кейін мұз бұзады.',
+  task: 'Combo() әдісін жазыңыз: Fire(), сосын Ice(). Оны циклмен 3 рет шақырыңыз.',
+  cmds: [['Fire();', 'от сиқыры'], ['Ice();', 'мұз сиқыры']],
+  need: ['method', 'call', 'loop'],
+  scenarios: [{ hits: '' }],
+  api: {
+    Fire: act((s, a, fail) => { if (s.hits.length >= 6 || s.hits.length % 2) fail('Қазір от кезегі емес!'); s.hits += 'F'; }),
+    Ice: act((s, a, fail) => { if (s.hits.length >= 6 || !(s.hits.length % 2)) fail('Қазір мұз кезегі емес!'); s.hits += 'I'; })
+  },
+  check: (s) => s.hits.length === 6 ? null : 'Бұзылған қабат: ' + Math.floor(s.hits.length / 2) + ' / 3.',
+  starter: L('void Combo()', '{', '    ', '}', ''), solution: L('void Combo()', '{', '    Fire();', '    Ice();', '}', 'for (int i = 0; i < 3; i++)', '{', '    Combo();', '}'),
+  hint: 'Әдістің ішіне Fire(); Ice(); ал астына for циклімен Combo();' },
+
+{ id: 'boss', zone: 7, name: 'Баг патшасы', who: 'БАГ ПАТШАСЫ', scene: 'boss',
+  story: 'ХА-ХА! Менің сандарымды ешкім жеңе алмайды! Жұп санмен шабуылдасам қорған, тақ сан болса соққы бер... егер үлгерсең!',
+  task: 'bool IsEven(int n) әдісін жазыңыз. BossAlive() болып тұрғанша: BossNumber() жұп болса Shield(), тақ болса Strike().',
+  cmds: [['bool BossAlive()', 'бой тарттыма?'], ['int BossNumber()', 'патшаның кезекті саны'], ['Shield();', 'қорғану (жұп сан)'], ['Strike();', 'соққы (тақ сан)']],
+  need: ['method', 'call', 'while', 'if'],
+  scenarios: [{ nums: [4, 7, 3, 10, 5], at: 0, last: '' }, { nums: [9, 2, 8, 1, 6, 11, 13], at: 0, last: '' }],
+  api: {
+    BossAlive: cmd('bool', [], (s) => s.at < s.nums.length),
+    BossNumber: cmd('int', [], (s) => s.at < s.nums.length ? s.nums[s.at] : 0),
+    Shield: act((s, a, fail) => { if (s.at >= s.nums.length) fail('Шайқас бітті.'); if (s.nums[s.at] % 2 !== 0) fail(s.nums[s.at] + ' — тақ сан, қорғану емес, соққы керек еді!'); s.at++; s.last = 'shield'; }),
+    Strike: act((s, a, fail) => { if (s.at >= s.nums.length) fail('Шайқас бітті.'); if (s.nums[s.at] % 2 === 0) fail(s.nums[s.at] + ' — жұп сан, патша соққы берді! Қорғану керек еді.'); s.at++; s.last = 'strike'; })
+  },
+  check: (s) => s.at === s.nums.length ? null : 'Баг патшасы әлі тірі!',
+  starter: L('bool IsEven(int n)', '{', '    return false; // түзетіңіз', '}', ''),
+  solution: L('bool IsEven(int n)', '{', '    return n % 2 == 0;', '}', 'while (BossAlive())', '{', '    if (IsEven(BossNumber())) Shield();', '    else Strike();', '}'),
+  hint: 'return n % 2 == 0; сосын while (BossAlive()) ішінде if (IsEven(BossNumber())) Shield(); else Strike();' }
+];
+
+/* ───── Баг құрттарының сұрақтары: «экранға не шығады?» ─────
+   Дұрыс жауапты интерпретатор кодты орындап есептейді. */
+const q = (code, wrong) => ({ code, wrong });
+const QUIZ = [
+  [q(L('Console.Write("A");', 'Console.Write("B");'), ['A B', 'BA']), q('Console.WriteLine("2 + 2");', ['4', '22'])],
+  [q(L('int x = 7;', 'x = x + 3;', 'Console.WriteLine(x);'), ['7', '73']), q('Console.WriteLine(17 % 5);', ['3', '3.4']), q(L('int a = 9;', 'Console.WriteLine(a / 2);'), ['4.5', '5'])],
+  [q(L('int n = 10;', 'if (n > 10) Console.Write("иә");', 'else Console.Write("жоқ");'), ['иә', 'иәжоқ']), q(L('bool a = true;', 'Console.Write(a && !a);'), ['True', 'a'])],
+  [q(L('for (int i = 0; i < 4; i++)', '{', '    Console.Write(i);', '}'), ['1234', '01234']), q(L('int s = 0;', 'for (int i = 1; i <= 4; i++) s += i;', 'Console.Write(s);'), ['4', '15'])],
+  [q(L('int n = 20;', 'while (n > 5) n -= 6;', 'Console.Write(n);'), ['5', '8']), q(L('int k = 0;', 'do { k++; } while (k < 0);', 'Console.Write(k);'), ['0', '2'])],
+  [q(L('for (int i = 0; i < 2; i++)', '    for (int j = 0; j < 3; j++)', '        Console.Write("*");'), ['*****', '***']), q(L('int c = 0;', 'for (int i = 0; i < 3; i++)', '    for (int j = 0; j < i; j++) c++;', 'Console.Write(c);'), ['9', '6'])],
+  [q(L('int[] a = { 5, 6, 7 };', 'Console.Write(a[1]);'), ['5', '7']), q(L('int[] a = new int[4];', 'Console.Write(a.Length + a[0]);'), ['3', '40'])],
+  [q(L('int F(int x) { return x * x + 1; }', 'Console.Write(F(F(1)));'), ['4', '2']), q(L('void P(int n) { for (int i = 0; i < n; i++) Console.Write("!"); }', 'P(2);', 'P(1);'), ['!!', '!'])]
+].map(list => list.map(item => Object.assign(item, { answer: CSharp.runCSharp(item.code).output.replace(/\n$/, '') })));
+
+/* ───── Квестті тексеру: код әр сынақ деректерімен бөлек орындалады ───── */
+function runQuest(quest, code, playerName) {
+  const runs = [];
+  let features = new Set();
+  const total = quest.scenarios.length;
+  for (let i = 0; i < total; i++) {
+    const world = JSON.parse(JSON.stringify(quest.scenarios[i]));
+    if (quest.id === 'banner' && i === 0 && playerName) world.name = playerName;
+    const start = JSON.parse(JSON.stringify(world));
+    const res = CSharp.runCSharp(code, { api: quest.api, world });
+    features = res.features;
+    const run = { start, events: res.events, world: res.world, output: res.output };
+    runs.push(run);
+    const prefix = total > 1 ? (i + 1) + '-сынақ: ' : '';
+    if (res.error) {
+      const compile = res.error.kind === 'compile';
+      return { ok: false, runs, features, line: res.error.line, title: (compile ? 'Компиляция қатесі' : 'Орындау қатесі') + ', ' + res.error.line + '-жол', message: (compile ? '' : prefix) + res.error.message };
+    }
+    const problem = quest.check(world, res);
+    if (problem) return { ok: false, runs, features, title: 'Сиқыр іске аспады', message: prefix + problem };
+    if (quest.win) quest.win(world);
+  }
+  const missing = (quest.need || []).filter(n => !features.has(n));
+  if (missing.length) return { ok: false, runs, features, title: 'Нәтиже дұрыс, бірақ тәсіл басқа', message: 'Бұл квестте міндетті: ' + missing.map(n => NEED[n]).join(', ') + '.' };
+  return { ok: true, runs, features, title: 'Квест орындалды!', message: total > 1 ? total + ' сынақтың бәрінен өтті.' : '' };
+}
+
+const api = { ZONES, QUESTS, QUIZ, NEED, runQuest };
+if (typeof module !== 'undefined' && module.exports) module.exports = api;
+else root.Quests = api;
+})(typeof window !== 'undefined' ? window : globalThis);
+
+</script>
+<script>
+/* Пиксель графика: кейіпкерлер, әлем заттары және квест көріністері. Сырттан сурет жүктелмейді. */
+(function (root) {
+'use strict';
+
+function rect(c, x, y, w, h, color) { c.fillStyle = color; c.fillRect(Math.round(x), Math.round(y), Math.round(w), Math.round(h)); }
+function circle(c, x, y, r, color) { c.fillStyle = color; c.beginPath(); c.arc(x, y, r, 0, Math.PI * 2); c.fill(); }
+function tri(c, pts, color) { c.fillStyle = color; c.beginPath(); c.moveTo(pts[0], pts[1]); c.lineTo(pts[2], pts[3]); c.lineTo(pts[4], pts[5]); c.fill(); }
+function text(c, s, x, y, color, size, align) {
+  c.font = '600 ' + (size || 8) + 'px "JetBrains Mono", Consolas, monospace';
+  c.textAlign = align || 'center'; c.textBaseline = 'middle';
+  c.fillStyle = color || '#fff'; c.fillText(String(s), x, y);
+}
+function sprite(c, rows, pal, x, y, flip) {
+  rows.forEach((row, j) => {
+    for (let i = 0; i < row.length; i++) {
+      const color = pal[row[i]];
+      if (color) rect(c, x + (flip ? row.length - 1 - i : i), y + j, 1, 1, color);
+    }
+  });
+}
+
+/* ───── Адамдар ───── */
+const BODY = [
+  '....hhhh....',
+  '..hhhhhhhh..',
+  '..hhhhhhhh..',
+  '..hssssssh..',
+  '..ssessess..',
+  '..ssssssss..',
+  '...sssmss...',
+  '..cccccccc..',
+  '.cccccccccc.',
+  '.sccccccccs.',
+  '.s.cccccc.s.',
+  '...bbbbbb...',
+  '...pppppp...'];
+const LEGS = [['...pp..pp...', '...pp..pp...', '..ooo..ooo..'], ['..pp....pp..', '..pp....pp..', '.ooo....ooo.'], ['....pppp....', '....pppp....', '...oooooo...']];
+const base = { s: '#f2c39b', e: '#23172b', m: '#b5645c', b: '#e2b13c', p: '#34406b', o: '#2a1d1a' };
+const LOOKS = {
+  hero: { h: '#4a2a1c', c: '#6d4df2' }, village: { h: '#e8e8ee', c: '#3f8f6b' }, market: { h: '#1d1d28', c: '#c2552f' },
+  forest: { h: '#7a4a21', c: '#2f6b35' }, river: { h: '#d99a2b', c: '#2f7fb8' }, cave: { h: '#4b4b55', c: '#8a6a3a' },
+  farm: { h: '#b5521f', c: '#b9a23a' }, treasury: { h: '#2a1a3a', c: '#9a2f5a' }, castle: { h: '#dfe3ff', c: '#3a2f8f' },
+  friend: { h: '#7a4a21', c: '#2f9e5c' }, enemy: { h: '#181020', c: '#b32636', e: '#ff3b3b' }, kid: { h: '#33201a', c: '#e28a2b' }
+};
+function person(c, x, y, look, step, flip) {
+  const pal = Object.assign({}, base, LOOKS[look] || LOOKS.hero);
+  sprite(c, BODY.concat(LEGS[step || 0]), pal, Math.round(x), Math.round(y), flip);
+}
+
+/* ───── Құбыжықтар мен заттар ───── */
+const BUG = [
+  '..k........k..',
+  '...k......k...',
+  '....rrrrrr....',
+  '..rrrrrrrrrr..',
+  'k.rwwrrrrwwr.k',
+  '.krwkrrrrkwrk.',
+  '..rrrrrrrrrr..',
+  'kkrrkkkkkkrrkk',
+  '..rrrrrrrrrr..',
+  '.k.rrrrrrrr.k.',
+  'k...kk..kk...k'];
+function bug(c, x, y, color) { sprite(c, BUG, { r: color || '#7bd13a', k: '#1b2410', w: '#fff' }, Math.round(x), Math.round(y)); }
+function tree(c, x, y, h, leaf) {
+  const s = h || 1;
+  rect(c, x + 6, y + 10, 4, 6, '#6b4226');
+  circle(c, x + 8, y + 8 - (s - 1) * 2, 6 + s, leaf || '#2e7d3a');
+  circle(c, x + 6, y + 6 - (s - 1) * 2, 3, '#4fa352');
+}
+function rock(c, x, y, color) { circle(c, x + 8, y + 10, 6, color || '#77788a'); circle(c, x + 6, y + 8, 3, '#9a9cb0'); }
+function house(c, x, y) {
+  rect(c, x + 1, y + 7, 14, 9, '#d9b98a');
+  tri(c, [x - 1, y + 8, x + 8, y, x + 17, y + 8], '#a34032');
+  rect(c, x + 6, y + 10, 4, 6, '#5a3620');
+  rect(c, x + 2, y + 9, 3, 3, '#7fd0ff');
+}
+function chest(c, x, y, open) {
+  rect(c, x + 1, y + 7, 14, 8, '#8a5226'); rect(c, x + 1, y + 10, 14, 2, '#e2b13c');
+  if (open) { rect(c, x + 2, y + 5, 12, 3, '#ffe27a'); rect(c, x + 1, y + 1, 14, 3, '#a8682f'); }
+  else { rect(c, x + 1, y + 4, 14, 4, '#a8682f'); rect(c, x + 7, y + 8, 2, 4, '#ffe27a'); }
+}
+function gem(c, x, y, r, color) {
+  tri(c, [x - r, y, x, y - r * .8, x + r, y], color || '#58d8ff');
+  tri(c, [x - r, y, x, y + r * 1.2, x + r, y], color || '#2ea8e0');
+  rect(c, x - r / 3, y - r / 3, 2, 2, '#fff');
+}
+function lamp(c, x, y, lit) {
+  rect(c, x + 7, y + 5, 2, 11, '#3a3a46');
+  if (lit) { c.globalAlpha = .35; circle(c, x + 8, y + 3, 9, '#ffd54a'); c.globalAlpha = 1; }
+  rect(c, x + 5, y, 6, 6, lit ? '#ffe27a' : '#555a70');
+}
+
+/* Әлемдегі квест белгісі (орындалса — түрі өзгереді) */
+function prop(c, id, x, y, done, t) {
+  switch (id) {
+    case 'gate': rect(c, x, y + 2, 16, 14, '#7a7f93'); rect(c, x + 3, y + 5, 10, 11, done ? '#15131f' : '#8a5226'); if (!done) rect(c, x + 7, y + 5, 1, 11, '#5a3620'); break;
+    case 'lamps': lamp(c, x, y, done); break;
+    case 'market': rect(c, x + 1, y + 8, 14, 8, '#8a5226'); for (let i = 0; i < 4; i++) rect(c, x + i * 4, y + 1, 4, 4, i % 2 ? '#fff' : '#d1443a'); if (!done) for (let i = 0; i < 3; i++) circle(c, x + 4 + i * 4, y + 9, 2, '#e8483f'); else text(c, '✓', x + 8, y + 11, '#ffe27a', 8); break;
+    case 'bread': rect(c, x + 1, y + 3, 14, 13, '#9a5a48'); rect(c, x + 4, y + 8, 8, 6, done ? '#2a1d1a' : '#ff9a3a'); circle(c, x + 8, y + 3, 3, '#d89a4a'); break;
+    case 'banner': rect(c, x + 3, y, 2, 16, '#6b4226'); rect(c, x + 5, y + 1, 10, 8, done ? '#6d4df2' : '#8b8e9c'); if (done) circle(c, x + 10, y + 5, 2, '#ffe27a'); break;
+    case 'guard': rect(c, x + 1, y + 2, 3, 14, '#6b4226'); rect(c, x + 12, y + 2, 3, 14, '#6b4226'); rect(c, x + 4, y + 5, 8, 2, done ? '#2f9e5c' : '#b32636'); break;
+    case 'weather': if (done) { circle(c, x + 8, y + 8, 5, '#ffd54a'); } else { circle(c, x + 5, y + 8, 4, '#cfd6e6'); circle(c, x + 10, y + 7, 5, '#cfd6e6'); rect(c, x + 5, y + 13, 1, 3, '#6ab7ff'); rect(c, x + 10, y + 13, 1, 3, '#6ab7ff'); } break;
+    case 'bridge': rect(c, x, y, 16, 16, '#2f7fd0'); if (done) for (let i = 0; i < 4; i++) rect(c, x + i * 4, y + 5, 3, 7, '#a8682f'); else rect(c, x + 2 + Math.floor(t / 500) % 3, y + 7, 6, 1, '#a8d8ff'); break;
+    case 'trees': if (done) tree(c, x, y, 2); else { rect(c, x + 3, y + 12, 10, 3, '#6b4226'); rect(c, x + 7, y + 9, 2, 3, '#4fa352'); } break;
+    case 'vault': chest(c, x, y, done); break;
+    case 'monster': if (done) { rock(c, x - 3, y + 2); rock(c, x + 4, y + 3); } else { rect(c, x + 2, y + 3, 12, 13, '#6d6f82'); rect(c, x + 4, y + 6, 3, 2, '#ff4a3a'); rect(c, x + 9, y + 6, 3, 2, '#ff4a3a'); rect(c, x, y + 8, 2, 6, '#6d6f82'); rect(c, x + 14, y + 8, 2, 6, '#6d6f82'); } break;
+    case 'crystal': if (done) { c.globalAlpha = .3; circle(c, x + 8, y + 8, 8, '#b48cff'); c.globalAlpha = 1; } gem(c, x + 8, y + 7, 6, done ? '#c49bff' : '#6a6c80'); break;
+    case 'field': case 'chess': rect(c, x, y + 2, 16, 14, '#7a4a26'); if (done) for (let r = 0; r < 3; r++) for (let k = 0; k < 4; k++) if (id === 'field' || (r + k) % 2 === 0) rect(c, x + 1 + k * 4, y + 4 + r * 4, 2, 3, id === 'field' ? '#e6c83a' : '#ff6aa8'); break;
+    case 'chests': chest(c, x, y, done); break;
+    case 'gem': rect(c, x + 3, y + 11, 10, 5, '#8b8e9c'); gem(c, x + 8, y + 6, done ? 3 : 6); break;
+    case 'shield': if (!done) { c.strokeStyle = '#8c6bff'; c.lineWidth = 2; for (let r = 3; r < 9; r += 2.5) { c.beginPath(); c.arc(x + 8, y + 8, r, 0, 7); c.stroke(); } } else rect(c, x + 4, y + 13, 8, 2, '#8c6bff'); break;
+    case 'boss': if (done) gem(c, x + 8, y + 7, 7, '#ffd54a'); else bug(c, x + 1, y + 3 + (Math.floor(t / 300) % 2), '#c23a7a'); break;
+  }
+}
+
+/* ───── Квест көрінісі: 200×110 ───── */
+function sky(c, top, ground) { rect(c, 0, 0, 200, 80, top); rect(c, 0, 80, 200, 30, ground); }
+
+function scene(c, quest, s, info) {
+  const t = info.t || 0, bob = Math.floor(t / 400) % 2;
+  c.clearRect(0, 0, 200, 110);
+  switch (quest.scene) {
+    case 'gate':
+      sky(c, '#8fd0ff', '#5aa64a');
+      rect(c, 90, 20, 100, 60, '#8b8e9c');
+      for (let i = 90; i < 190; i += 20) rect(c, i, 12, 10, 8, '#8b8e9c');
+      rect(c, 122, 36, 36, 44, '#241a2e');
+      if (!s.open) { rect(c, 122, 36, 36, 44, '#8a5226'); rect(c, 139, 36, 2, 44, '#4a2c14'); circle(c, 135, 60, 2, '#ffe27a'); circle(c, 145, 60, 2, '#ffe27a'); }
+      else text(c, 'АШЫҚ', 140, 30, '#fff');
+      person(c, 100, 64, 'village'); person(c, 40, 64, 'hero');
+      break;
+    case 'lamps':
+      sky(c, s.lit === 3 ? '#3b3a6b' : '#12122a', '#33352f');
+      for (let i = 0; i < 3; i++) { c.save(); c.translate(45 + i * 50, 48); c.scale(2, 2); lamp(c, 0, 0, i < s.lit); c.restore(); }
+      person(c, 14, 78, 'hero');
+      break;
+    case 'market':
+      sky(c, '#ffd9a0', '#c9a26a');
+      for (let i = 0; i < 8; i++) rect(c, 70 + i * 14, 18, 14, 12, i % 2 ? '#fff' : '#d1443a');
+      rect(c, 70, 66, 112, 22, '#8a5226');
+      for (let i = 0; i < s.count; i++) circle(c, 82 + i * 18, 62, 6, '#e8483f');
+      text(c, '1 алма = ' + s.price + ' ₸', 126, 42, '#3a2210', 9);
+      text(c, s.paid < 0 ? 'төленбеген' : 'төленді: ' + s.paid + ' ₸', 126, 98, '#3a2210', 9);
+      person(c, 165, 46, 'market'); person(c, 30, 72, 'hero');
+      break;
+    case 'bread': {
+      sky(c, '#f3d3b0', '#a9744f');
+      for (let i = 0; i < s.breads; i++) { const x = 12 + (i % 15) * 12, y = 12 + Math.floor(i / 15) * 9; rect(c, x, y, 10, 6, '#d89a4a'); rect(c, x + 2, y + 1, 6, 1, '#f5c77a'); }
+      for (let i = 0; i < s.kids; i++) { const x = 8 + i * 25; person(c, x, 70, 'kid'); text(c, s.each < 0 ? '?' : s.each, x + 6, 62, '#3a2210', 9); }
+      rect(c, 164, 76, 30, 16, '#6b4226'); text(c, s.rest < 0 ? '?' : s.rest, 179, 84, '#fff', 9); text(c, 'себет', 179, 100, '#fff', 7);
+      break;
+    }
+    case 'banner':
+      sky(c, '#9fdcff', '#5aa64a');
+      rect(c, 28, 14, 4, 74, '#6b4226'); rect(c, 168, 14, 4, 74, '#6b4226'); rect(c, 32, 20, 136, 36, '#6d4df2');
+      text(c, (info.out || '').trim().split('\n')[0].slice(0, 28) || '. . .', 100, 38, '#fff', 8);
+      person(c, 94, 74, 'friend', bob ? 2 : 0); text(c, s.name, 100, 68, '#18213a', 8);
+      break;
+    case 'guard':
+      sky(c, s.alarm ? (bob ? '#7a2434' : '#4a1a2a') : '#7fb38a', '#3f6b35');
+      for (let i = 0; i < 8; i++) tree(c, i * 26, 40 - (i % 2) * 6, 2, '#23592c');
+      rect(c, 118, 44, 6, 44, '#6b4226'); rect(c, 154, 44, 6, 44, '#6b4226');
+      if (!s.open) for (let y = 52; y < 84; y += 9) rect(c, 124, y, 30, 4, '#a8682f');
+      person(c, s.open ? 133 : 96, 70, s.friend ? 'friend' : 'enemy');
+      text(c, s.friend ? 'ДОС' : 'ЖАУ', s.open ? 139 : 102, 62, '#fff', 8);
+      person(c, 174, 70, 'forest');
+      if (s.alarm) text(c, 'ДАБЫЛ!', 60, 24, '#ffe27a', 14);
+      break;
+    case 'weather': {
+      sky(c, s.t < 0 ? '#a9bfd6' : s.t < 20 ? '#8fc4e8' : '#ffd37a', s.t < 0 ? '#eef4ff' : '#5aa64a');
+      if (s.t < 0) for (let i = 0; i < 30; i++) rect(c, (i * 47) % 200, (i * 23 + t / 40) % 80, 2, 2, '#fff');
+      else circle(c, 170, 22, s.t >= 20 ? 14 : 9, '#ffd54a');
+      text(c, s.t + '°C', 40, 24, '#18213a', 16);
+      const w = s.wear[s.wear.length - 1];
+      c.save(); c.translate(82, 36); c.scale(3, 3); person(c, 0, 0, 'hero');
+      if (w) { rect(c, 2, 7, 8, w === 'тон' ? 7 : 4, w === 'тон' ? '#8a5226' : w === 'күрте' ? '#2f7fb8' : '#fff'); }
+      c.restore();
+      text(c, w || 'не киемін?', 100, 98, '#18213a', 9);
+      break;
+    }
+    case 'bridge': {
+      sky(c, '#9fdcff', '#5aa64a');
+      const cell = 12, w = s.width * cell, x0 = 100 - w / 2;
+      rect(c, x0, 80, w, 30, '#2f7fd0');
+      for (let i = 0; i < 6; i++) rect(c, x0 + (i * 31 + t / 60) % (w - 8), 88 + (i % 3) * 7, 8, 1, '#a8d8ff');
+      for (let i = 0; i < s.planks; i++) { rect(c, x0 + i * cell, 79, cell - 1, 5, '#a8682f'); rect(c, x0 + i * cell, 84, cell - 1, 1, '#5a3620'); }
+      person(c, s.planks === s.width ? x0 + w + 2 : x0 - 14 + Math.max(0, s.planks - 1) * cell, 63, 'hero', s.planks % 2);
+      text(c, 'ені: ' + s.width + '   тақтай: ' + s.planks, 100, 14, '#18213a', 9);
+      break;
+    }
+    case 'trees':
+      sky(c, '#bfe6ff', '#7a5a34');
+      s.trees.forEach((h, i) => {
+        const x = 24 + i * 23;
+        rect(c, x - 2, 80 - h * 7, 4, h * 7, '#6b4226'); circle(c, x, 80 - h * 7, 7, '#2e7d3a');
+        text(c, h, x, 92, '#fff', 8);
+      });
+      person(c, 4, 64, 'hero');
+      break;
+    case 'vault': {
+      sky(c, '#2a2438', '#46405a');
+      const open = s.code === s.n * (s.n + 1) / 2;
+      rect(c, 60, 18, 80, 70, '#8b8e9c'); rect(c, 68, 26, 64, 54, open ? '#ffe27a' : '#4a4d60');
+      if (open) { gem(c, 85, 55, 8); gem(c, 108, 62, 6, '#ff6aa8'); gem(c, 122, 48, 7, '#7bd13a'); }
+      else { circle(c, 100, 53, 14, '#e2b13c'); text(c, s.code < 0 ? '?' : '✗', 100, 53, '#2a2438', 14); }
+      text(c, 'n = ' + s.n, 100, 98, '#fff', 10);
+      person(c, 28, 70, 'hero');
+      break;
+    }
+    case 'monster': {
+      sky(c, '#1f1a2e', '#3c3448');
+      for (let i = 0; i < 10; i++) tri(c, [i * 22, 0, i * 22 + 8, 14 + (i % 3) * 5, i * 22 + 16, 0], '#3c3448');
+      if (s.hp > 0) {
+        c.save(); c.translate(112, 24 + (info.hit ? 2 : 0)); c.scale(3.5, 3.5); prop(c, 'monster', 0, 0, false, t); c.restore();
+        rect(c, 114, 14, 52, 6, '#000'); rect(c, 115, 15, 50 * s.hp / s.max, 4, '#ff4a3a'); text(c, 'жаны: ' + s.hp, 140, 7, '#fff', 7);
+      } else { for (let i = 0; i < 5; i++) rock(c, 110 + i * 11, 68 + (i % 2) * 4); text(c, 'ҚҰЛАДЫ!', 140, 45, '#ffe27a', 11); }
+      person(c, info.hit ? 84 : 50, 68, 'hero', info.hit ? 1 : 0);
+      if (info.hit) text(c, '✦', 108, 54, '#fff', 18);
+      break;
+    }
+    case 'crystal': {
+      sky(c, '#1b1730', '#37305a');
+      const full = s.got >= s.need;
+      if (full) { c.globalAlpha = .25 + bob * .15; circle(c, 100, 48, 46, '#c49bff'); c.globalAlpha = 1; }
+      gem(c, 100, 42, 26, full ? '#c49bff' : '#6a6c80');
+      text(c, 'керегі: ' + s.need + '   берілді: ' + (s.got < 0 ? '—' : s.got), 100, 96, '#fff', 9);
+      person(c, 40, 66, 'hero');
+      break;
+    }
+    case 'field': {
+      sky(c, '#cdeeff', '#8a5a30');
+      rect(c, 0, 0, 200, 110, '#5aa64a');
+      const size = Math.min(Math.floor(180 / s.cols), Math.floor(92 / s.rows)), x0 = 100 - size * s.cols / 2, y0 = 60 - size * s.rows / 2;
+      for (let r = 0; r < s.rows; r++) for (let k = 0; k < s.cols; k++) {
+        const x = x0 + k * size, y = y0 + r * size;
+        rect(c, x + 1, y + 1, size - 2, size - 2, '#7a4a26');
+        if (s.planted.includes(r + ',' + k)) {
+          rect(c, x + size / 2 - 1, y + size * .4, 2, size * .45, '#2e7d3a');
+          circle(c, x + size / 2, y + size * .35, size * .18, quest.id === 'chess' ? '#ff6aa8' : '#e6c83a');
+        }
+      }
+      text(c, s.rows + ' қатар × ' + s.cols + ' баған', 100, 7, '#fff', 8);
+      break;
+    }
+    case 'chests': {
+      sky(c, '#3a2c1c', '#6a5232');
+      const n = Math.max(...s.keys) + 1, x0 = 100 - n * 18;
+      for (let i = 0; i < n; i++) { c.save(); c.translate(x0 + i * 36 + 2, 48); c.scale(2, 2); chest(c, 0, 0, s.opened.includes(i)); c.restore(); text(c, i, x0 + i * 36 + 18, 90, '#fff', 10); }
+      text(c, 'Keys() = { ' + s.keys.join(', ') + ' }', 100, 18, '#ffe27a', 9);
+      break;
+    }
+    case 'gem': {
+      sky(c, '#2b1f3f', '#4a3a66');
+      const w = 200 / s.gems.length, max = Math.max(...s.gems);
+      s.gems.forEach((g, i) => {
+        const x = w * i + w / 2, taken = s.taken === g;
+        rect(c, x - 12, 76, 24, 8, '#8b8e9c');
+        gem(c, x, taken ? 34 : 58, 5 + 12 * g / max, taken ? '#ffd54a' : '#58d8ff');
+        text(c, g, x, 94, '#fff', 9);
+      });
+      break;
+    }
+    case 'shield': {
+      sky(c, '#181032', '#33264f');
+      bug(c, 143, 52 + bob, '#c23a7a');
+      const left = 3 - Math.floor(s.hits.length / 2);
+      c.lineWidth = 3;
+      for (let i = 0; i < left; i++) { c.strokeStyle = ['#8c6bff', '#58d8ff', '#ff6aa8'][i]; c.beginPath(); c.arc(150, 57, 18 + i * 8, 0, Math.PI * 2); c.stroke(); }
+      person(c, 30, 66, 'hero');
+      const last = s.hits[s.hits.length - 1];
+      if (last) { circle(c, 80, 68, 10, last === 'F' ? '#ff7a2a' : '#a8e8ff'); text(c, last === 'F' ? 'от' : 'мұз', 80, 68, '#18102a', 7); }
+      text(c, 'қалқан: ' + left, 60, 14, '#fff', 9);
+      break;
+    }
+    case 'boss': {
+      const dead = s.at >= s.nums.length;
+      sky(c, '#2a0f24', '#4a2038');
+      if (!dead) { c.save(); c.translate(122, 22 + bob * 2); c.scale(4.5, 4.5); bug(c, 0, 0, '#c23a7a'); c.restore(); rect(c, 140, 12, 28, 8, '#ffd54a'); tri(c, [140, 13, 143, 3, 147, 13], '#ffd54a'); tri(c, [150, 13, 154, 2, 158, 13], '#ffd54a'); tri(c, [161, 13, 165, 3, 168, 13], '#ffd54a'); }
+      else text(c, 'ЖЕҢІС!', 150, 48, '#ffd54a', 16);
+      person(c, 30, 66, 'hero', s.last === 'strike' ? 1 : 0);
+      if (s.last === 'shield') { c.strokeStyle = '#58d8ff'; c.lineWidth = 3; c.beginPath(); c.arc(38, 74, 16, -1.2, 1.2); c.stroke(); }
+      if (s.last === 'strike') text(c, '➤➤', 78, 72, '#ffe27a', 14);
+      s.nums.forEach((n, i) => { rect(c, 8 + i * 20, 92, 17, 13, i < s.at ? '#3f6b35' : i === s.at ? '#ffd54a' : '#6a4a70'); text(c, n, 16 + i * 20, 99, i === s.at ? '#2a0f24' : '#fff', 8); });
+      break;
+    }
+  }
+}
+
+root.Art = { rect, circle, text, person, bug, tree, rock, house, chest, gem, lamp, prop, scene };
+})(window);
+
+</script>
+<script>
+/* Ойын: әлем, қозғалыс, диалог, сиқыр кітабы (код редакторы), Баг шайқасы, прогресс */
+(function () {
+'use strict';
+const { ZONES, QUESTS, QUIZ, NEED, runQuest } = Quests;
+const $ = (s) => document.querySelector(s);
+const esc = (s) => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+const TILE = 16, ZW = 13, H = 11, W = ZW * ZONES.length, ROAD = 5;
+
+/* ───── Прогресс (сақтау жабық болса да ойын жүреді) ───── */
+const KEY = 'csharp-quest-v1';
+const fresh = () => ({ name: '', done: {}, bugs: {}, code: {}, seen: {}, hearts: 3, x: 3, y: ROAD, muted: false, started: false });
+let S = fresh();
+try { const d = JSON.parse(localStorage.getItem(KEY)); if (d && d.done && d.code && d.bugs) S = Object.assign(fresh(), d); } catch (e) {}
+const save = () => { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) {} if (window.Sync) Sync.push(snapshot); };
+
+/* ───── Дыбыс ───── */
+let audio = null;
+function beep(notes, type) {
+  if (S.muted) return;
+  try {
+    audio = audio || new (window.AudioContext || window.webkitAudioContext)();
+    if (audio.state === 'suspended') audio.resume();
+    notes.forEach((f, i) => {
+      const o = audio.createOscillator(), g = audio.createGain(), at = audio.currentTime + i * .09;
+      o.type = type || 'square'; o.frequency.value = f;
+      g.gain.setValueAtTime(.05, at); g.gain.exponentialRampToValueAtTime(.001, at + .12);
+      o.connect(g); g.connect(audio.destination); o.start(at); o.stop(at + .13);
+    });
+  } catch (e) {}
+}
+const SFX = { talk: [440], ok: [523, 659, 784, 1047], bad: [220, 160], hit: [330, 520], open: [262, 392, 523], zone: [392, 494, 587] };
+
+/* ───── Әлем картасы ───── */
+const stations = [], teachers = [], bugs = [], decor = [], solid = new Set(), actors = new Map();
+const key = (x, y) => x + ',' + y;
+ZONES.forEach((zone, z) => {
+  const x0 = z * ZW;
+  const list = QUESTS.filter(q => q.zone === z);
+  const spots = list.length === 2 ? [[4, 3], [8, 8]] : [[3, 3], [6, 8], [9, 3]];
+  list.forEach((quest, i) => {
+    const st = { type: 'quest', quest, zone: z, x: x0 + spots[i][0], y: spots[i][1] };
+    stations.push(st); actors.set(key(st.x, st.y), st);
+    solid.add(key(st.x, st.y - 1));
+    actors.set(key(st.x, st.y - 1), st);
+  });
+  const teacher = { type: 'teacher', zone: z, x: x0 + 1, y: 3 };
+  teachers.push(teacher); actors.set(key(teacher.x, teacher.y), teacher);
+  const b = { type: 'bug', zone: z, id: zone.id, x: x0 + 10, y: 7 };
+  bugs.push(b);
+  for (let x = x0; x < x0 + ZW; x++) for (const y of [0, 1, 2, 9, 10]) {
+    const r = (x * 37 + y * 91) % 11;
+    const near = list.some((q, i) => Math.abs(x - x0 - spots[i][0]) < 2) || x === x0 + 1;
+    const edge = y === 0 || y === 10;
+    if (edge || (!near && r < (y === 1 ? 6 : 3))) { decor.push({ x, y, z, r }); solid.add(key(x, y)); }
+  }
+});
+const zoneDone = (z) => QUESTS.filter(q => q.zone === z).every(q => S.done[q.id]);
+const gateAt = (x, y) => y === ROAD && x % ZW === ZW - 1 && x < W - 1;
+function blocked(x, y) {
+  if (x < 0 || y < 1 || x >= W || y > 9) return true;
+  if (x % ZW === ZW - 1) return !(y === ROAD && x < W - 1 && zoneDone(Math.floor(x / ZW)));
+  return x === 0 || solid.has(key(x, y));
+}
+function actorAt(x, y) {
+  const b = bugs.find(b => b.x === x && b.y === y && !S.bugs[b.id]);
+  return b || actors.get(key(x, y)) || null;
+}
+const free = (x, y) => !blocked(x, y) && !actorAt(x, y);
+
+/* ───── Кейіпкер ───── */
+const hero = { x: S.x, y: S.y, fx: S.x, fy: S.y, t: 1, flip: false, path: [], goal: null, steps: 0 };
+if (!free(hero.x, hero.y)) { hero.x = hero.fx = 3; hero.y = hero.fy = ROAD; }
+const held = [];
+let mode = 'title', particles = [], lastZone = -1;
+
+function tryStep(dx, dy) {
+  if (dx) hero.flip = dx < 0;
+  const nx = hero.x + dx, ny = hero.y + dy;
+  const a = actorAt(nx, ny);
+  if (a) { interact(a); return false; }
+  if (gateAt(nx, ny) && blocked(nx, ny)) { gateTalk(Math.floor(nx / ZW)); return false; }
+  if (blocked(nx, ny)) return false;
+  hero.fx = hero.x; hero.fy = hero.y; hero.x = nx; hero.y = ny; hero.t = 0; hero.steps++;
+  return true;
+}
+function pathTo(tx, ty) {
+  const start = key(hero.x, hero.y), prev = new Map([[start, null]]), queue = [[hero.x, hero.y]];
+  const target = actorAt(tx, ty) || (gateAt(tx, ty) && blocked(tx, ty));
+  while (queue.length) {
+    const [x, y] = queue.shift();
+    for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+      const nx = x + dx, ny = y + dy;
+      const hit = nx === tx && ny === ty;
+      const actorHit = target && target !== true && actorAt(nx, ny) === target;
+      if (!(hit && target) && !actorHit && !free(nx, ny)) continue;
+      if (prev.has(key(nx, ny))) continue;
+      prev.set(key(nx, ny), [x, y, dx, dy]);
+      if (hit || actorHit) {
+        const path = [];
+        let cur = [nx, ny];
+        while (prev.get(key(cur[0], cur[1]))) { const p = prev.get(key(cur[0], cur[1])); path.unshift([p[2], p[3]]); cur = [p[0], p[1]]; }
+        return path;
+      }
+      queue.push([nx, ny]);
+    }
+  }
+  return [];
+}
+function nearby() {
+  for (const [dx, dy] of [[0, -1], [1, 0], [-1, 0], [0, 1]]) {
+    const a = actorAt(hero.x + dx, hero.y + dy);
+    if (a) return a;
+  }
+  return null;
+}
+function update(dt) {
+  if (hero.t < 1) { hero.t = Math.min(1, hero.t + dt / 140); if (hero.t === 1) { S.x = hero.x; S.y = hero.y; save(); } }
+  if (mode !== 'world' || hero.t < 1) return;
+  if (held.length) { hero.path = []; const [dx, dy] = held[held.length - 1]; tryStep(dx, dy); }
+  else if (hero.path.length) { const [dx, dy] = hero.path.shift(); if (!tryStep(dx, dy)) hero.path = []; }
+  const z = Math.floor(hero.x / ZW);
+  if (z !== lastZone) { lastZone = z; banner((z + 1) + '. ' + ZONES[z].name + ' — ' + ZONES[z].topic); hud(); beep(SFX.zone, 'triangle'); }
+}
+
+/* ───── Әлемді салу ───── */
+const canvas = $('#world'), ctx = canvas.getContext('2d');
+let scale = 3;
+const THEME = [
+  ['#69b34c', '#62a846', '#d8bd84'], ['#c9ab72', '#c2a26a', '#e6d2a2'], ['#3f7d3c', '#397236', '#a68a5c'], ['#6fb052', '#68a54c', '#d8bd84'],
+  ['#4b4458', '#453e52', '#6d6478'], ['#8cb04a', '#83a644', '#c9a26a'], ['#8d7650', '#85704a', '#d9b860'], ['#35244a', '#302044', '#5a4474']
+];
+function resize() {
+  const w = canvas.parentElement.clientWidth, h = canvas.parentElement.clientHeight;
+  scale = Math.max(1, Math.min(h / (H * TILE), w / (9 * TILE)));
+  canvas.width = Math.ceil(w / scale); canvas.height = Math.ceil(h / scale);
+  ctx.imageSmoothingEnabled = false;
+}
+function camera() {
+  const px = (hero.fx + (hero.x - hero.fx) * hero.t) * TILE;
+  const cx = Math.max(0, Math.min(W * TILE - canvas.width, px + 8 - canvas.width / 2));
+  return { x: W * TILE < canvas.width ? (W * TILE - canvas.width) / 2 : cx, y: -(canvas.height - H * TILE) / 2 };
+}
+function mark(x, y, kind, t) {
+  const up = Math.floor(t / 350) % 2;
+  if (kind === '!') { Art.rect(ctx, x + 5, y - 10 - up, 6, 10, '#2a1d1a'); Art.rect(ctx, x + 7, y - 9 - up, 2, 5, '#ffd54a'); Art.rect(ctx, x + 7, y - 3 - up, 2, 2, '#ffd54a'); }
+  else if (kind === '✓') { Art.rect(ctx, x + 4, y - 6, 2, 2, '#4dff9a'); Art.rect(ctx, x + 6, y - 4, 2, 2, '#4dff9a'); Art.rect(ctx, x + 8, y - 6, 2, 2, '#4dff9a'); Art.rect(ctx, x + 10, y - 8, 2, 2, '#4dff9a'); }
+  else { Art.rect(ctx, x + 4, y - 11 - up, 8, 11, '#2a1d1a'); [[6,10],[7,10],[8,10],[9,10],[9,9],[9,8],[8,7],[7,6],[7,5],[7,3]].forEach(([a, b]) => Art.rect(ctx, x + a, y - b - up, 1 + (b === 3), 1 + (b === 3), '#fff')); }
+}
+function draw(t) {
+  const cam = camera();
+  ctx.setTransform(1, 0, 0, 1, 0, 0);
+  Art.rect(ctx, 0, 0, canvas.width, canvas.height, '#120e1f');
+  ctx.translate(-Math.round(cam.x), -Math.round(cam.y));
+  const from = Math.max(0, Math.floor(cam.x / TILE)), to = Math.min(W - 1, Math.ceil((cam.x + canvas.width) / TILE));
+  for (let x = from; x <= to; x++) {
+    const z = Math.floor(x / ZW), th = THEME[z];
+    for (let y = 0; y < H; y++) {
+      Art.rect(ctx, x * TILE, y * TILE, TILE, TILE, y === ROAD ? th[2] : th[(x + y) % 2]);
+      const n = (x * 53 + y * 29) % 17;
+      if (n < 3) Art.rect(ctx, x * TILE + 3 + n * 4, y * TILE + 4 + n * 3, 2, 2, y === ROAD ? th[1] : th[2]);
+    }
+  }
+  for (const d of decor) {
+    if (d.x < from - 1 || d.x > to + 1) continue;
+    const px = d.x * TILE, py = d.y * TILE;
+    if (d.z === 4) Art.rock(ctx, px, py, '#6d6f82');
+    else if (d.z === 7) { Art.rect(ctx, px + 2, py + 4, 12, 12, '#5a4474'); Art.rect(ctx, px + 2, py + 1, 3, 3, '#5a4474'); Art.rect(ctx, px + 11, py + 1, 3, 3, '#5a4474'); if (d.r < 3) Art.rect(ctx, px + 7, py + 7, 2, 3, '#ffd54a'); }
+    else if ((d.z === 0 || d.z === 1) && d.y === 1 && d.r < 2) Art.house(ctx, px, py);
+    else if (d.z === 6) { if (d.r % 3 === 0) Art.chest(ctx, px, py, d.r > 5); else Art.rock(ctx, px, py, '#a8925a'); }
+    else if (d.z === 3 && d.r < 4) { Art.rect(ctx, px, py, 16, 16, '#2f7fd0'); Art.rect(ctx, px + 3 + Math.floor(t / 600 + d.x) % 4, py + 8, 6, 1, '#a8d8ff'); }
+    else if (d.z === 5 && d.r < 5) { for (let i = 0; i < 4; i++) Art.rect(ctx, px + 2 + i * 4, py + 4 + (i % 2) * 2, 2, 10, '#e6c83a'); }
+    else Art.tree(ctx, px, py, 1, d.z === 2 ? '#23592c' : '#2e7d3a');
+  }
+  /* аймақ шекаралары мен қақпалар */
+  for (let z = 0; z < ZONES.length; z++) {
+    const x = (z * ZW + ZW - 1) * TILE;
+    if (x < cam.x - TILE || x > cam.x + canvas.width) continue;
+    for (let y = 0; y < H; y++) {
+      if (y === ROAD && z < ZONES.length - 1) continue;
+      Art.rect(ctx, x + 1, y * TILE, 14, TILE, '#585b70'); Art.rect(ctx, x + 3, y * TILE + 2, 6, 4, '#7a7f93'); Art.rect(ctx, x + 7, y * TILE + 9, 6, 4, '#7a7f93');
+    }
+    if (z < ZONES.length - 1 && !zoneDone(z)) {
+      Art.rect(ctx, x, ROAD * TILE, 16, 16, '#8a5226');
+      for (let i = 2; i < 16; i += 4) Art.rect(ctx, x + i, ROAD * TILE, 1, 16, '#4a2c14');
+      Art.rect(ctx, x + 5, ROAD * TILE + 6, 6, 5, '#ffd54a'); Art.rect(ctx, x + 6, ROAD * TILE + 3, 4, 3, '#c9a22e');
+    }
+  }
+  for (const st of stations) {
+    const done = !!S.done[st.quest.id], px = st.x * TILE, py = st.y * TILE;
+    Art.prop(ctx, st.quest.id, px, py - TILE, done, t);
+    Art.person(ctx, px + 2, py - 1, ZONES[(st.zone + 3) % ZONES.length].id, 0, st.x * TILE > hero.x * TILE);
+    mark(px, py - TILE, done ? '✓' : '!', t);
+  }
+  for (const tc of teachers) {
+    Art.person(ctx, tc.x * TILE + 2, tc.y * TILE - 1, ZONES[tc.zone].id);
+    Art.rect(ctx, tc.x * TILE + 3, tc.y * TILE - 3, 10, 3, '#ffd54a');
+    if (!S.seen[tc.zone]) mark(tc.x * TILE, tc.y * TILE - 4, '?', t);
+  }
+  for (const b of bugs) if (!S.bugs[b.id]) Art.bug(ctx, b.x * TILE + 1, b.y * TILE + 2 + Math.floor(t / 300 + b.zone) % 2);
+  const hx = (hero.fx + (hero.x - hero.fx) * hero.t) * TILE, hy = (hero.fy + (hero.y - hero.fy) * hero.t) * TILE;
+  ctx.globalAlpha = .25; Art.rect(ctx, hx + 3, hy + 13, 10, 3, '#000'); ctx.globalAlpha = 1;
+  Art.person(ctx, hx + 2, hy - 1, 'hero', hero.t < 1 ? 1 + (hero.steps % 2) : 0, hero.flip);
+  particles = particles.filter(p => p.life > 0);
+  for (const p of particles) { p.x += p.vx; p.y += p.vy; p.vy += .03; p.life--; Art.rect(ctx, p.x, p.y, 2, 2, p.color); }
+}
+function celebrate(x, y) {
+  for (let i = 0; i < 50; i++) particles.push({ x: x * TILE + 8, y: y * TILE, vx: (Math.random() - .5) * 2.4, vy: -Math.random() * 1.8, life: 40 + Math.random() * 30, color: ['#ffd54a', '#4dff9a', '#58d8ff', '#ff6aa8'][i % 4] });
+}
+
+let last = 0, sceneState = null;
+function loop(t) {
+  const dt = Math.min(50, t - last); last = t;
+  update(dt);
+  draw(t);
+  if (sceneState) sceneState.draw(t);
+  const a = mode === 'world' && nearby();
+  const p = $('#prompt');
+  p.hidden = !a;
+  if (a) p.textContent = 'E / ✦ — ' + (a.type === 'bug' ? 'Багпен шайқасу' : a.type === 'teacher' ? ZONES[a.zone].teacher + ': сабақ тыңдау' : a.quest.who + ': ' + a.quest.name);
+  requestAnimationFrame(loop);
+}
+
+/* ───── HUD ───── */
+const xp = () => Object.values(S.done).reduce((a, d) => a + d.xp, 0) + Object.keys(S.bugs).length * 30;
+const RANKS = ['Шәкірт', 'Кодшы', 'Шебер', 'Сиқыршы', 'Дана', 'C# батыры'];
+const level = () => 1 + Math.floor(xp() / 300);
+/* Мұғалімнің тақтасына жіберілетін қысқаша мәлімет */
+function snapshot() {
+  if (!S.started) return null;
+  const next = stations.find(s => !S.done[s.quest.id]);
+  const stars = QUESTS.reduce((a, q) => a + (S.done[q.id] ? (S.done[q.id].xp === 100 ? 3 : S.done[q.id].xp === 70 ? 2 : 1) : 0), 0);
+  return {
+    n: S.name || 'Батыр', lv: level(), rk: RANKS[Math.min(level() - 1, RANKS.length - 1)], xp: xp(),
+    q: QUESTS.filter(q => S.done[q.id]).length, qt: QUESTS.length, bg: Object.keys(S.bugs).length, bt: bugs.length,
+    st: stars, stt: QUESTS.length * 3, hp: S.hearts, z: ZONES[Math.floor(hero.x / ZW)].name, cur: next ? next.quest.name : 'Бәрі орындалды'
+  };
+}
+function hud() {
+  $('#who').textContent = S.name || 'Батыр';
+  $('#rank').textContent = 'Деңгей ' + level() + ' · ' + RANKS[Math.min(level() - 1, RANKS.length - 1)];
+  $('#xpbar').style.width = (xp() % 300) / 3 + '%';
+  $('#hearts').textContent = '♥'.repeat(S.hearts) + '♡'.repeat(3 - S.hearts);
+  $('#hearts').setAttribute('aria-label', 'Өмір: ' + S.hearts);
+  const n = QUESTS.filter(q => S.done[q.id]).length;
+  const next = stations.find(s => !S.done[s.quest.id]);
+  const z = Math.floor(hero.x / ZW);
+  $('#tracker').innerHTML = next
+    ? `<b>Квест ${n}/${QUESTS.length}</b> ${next.zone < z ? '← ' : next.zone > z ? '→ ' : ''}${esc(next.quest.name)} <small>${ZONES[next.zone].name}</small>`
+    : `<b>Барлық квест орындалды!</b> ${n}/${QUESTS.length}`;
+  $('#mute').textContent = S.muted ? '🔇' : '🔊';
+}
+let bannerTimer = 0;
+function banner(textValue) {
+  const el = $('#banner');
+  el.textContent = textValue; el.hidden = false;
+  clearTimeout(bannerTimer); bannerTimer = setTimeout(() => { el.hidden = true; }, 2200);
+}
+
+/* ───── Терезелер ───── */
+const modal = $('#modal');
+function openModal(kind, html) {
+  mode = kind; held.length = 0; hero.path = []; sceneState = null;
+  modal.className = kind; modal.innerHTML = html; modal.hidden = false;
+  modal.scrollTop = 0;
+}
+function closeModal() {
+  mode = 'world'; sceneState = null; modal.hidden = true; modal.innerHTML = ''; held.length = 0;
+  hud(); canvas.focus();
+}
+function dialog(who, pages, buttons) {
+  let i = 0;
+  const show = () => {
+    const lastPage = i === pages.length - 1;
+    openModal('dialog', `<div class="box"><div class="speaker">${esc(who)}</div><div class="say">${pages[i]}</div><div class="row">${
+      lastPage ? buttons.map((b, k) => `<button class="${k ? '' : 'primary'}" data-k="${k}">${b[0]}</button>`).join('') : '<button class="primary" data-k="next">Әрі қарай ▶</button>'}</div></div>`);
+    modal.querySelectorAll('[data-k]').forEach(btn => btn.onclick = () => {
+      beep(SFX.talk);
+      if (btn.dataset.k === 'next') { i++; show(); } else { closeModal(); const f = buttons[Number(btn.dataset.k)][1]; if (f) f(); }
+    });
+    modal.querySelector('button.primary').focus();
+  };
+  beep(SFX.talk);
+  show();
+}
+function lessonHtml(z) {
+  const zone = ZONES[z];
+  return zone.lesson.map(p => `<p>${esc(p)}</p>`).join('') + `<pre>${highlight(zone.example)}</pre>`;
+}
+function interact(a) {
+  hero.path = [];
+  if (a.type === 'bug') return battle(a);
+  if (a.type === 'teacher') {
+    const zone = ZONES[a.zone];
+    S.seen[a.zone] = true; save();
+    return dialog(zone.teacher, [esc(zone.intro), ...zone.lesson.map(p => `<p>${esc(p)}</p>`), `<p>Мысал:</p><pre>${highlight(zone.example)}</pre>`], [['Түсіндім!']]);
+  }
+  const q = a.quest, done = S.done[q.id];
+  dialog(q.who, [done ? 'Рақмет, батыр! Сенің сиқырың әлі жұмыс істеп тұр. Қайталап көргің келе ме?' : esc(q.story)],
+    [[done ? 'Қайта орындау' : 'Квестті бастау', () => spellbook(a)], ['Кейін']]);
+}
+function gateTalk(z) {
+  const left = QUESTS.filter(q => q.zone === z && !S.done[q.id]).map(q => q.name);
+  dialog('Құлыптаулы қақпа', ['Қақпа ашылуы үшін осы аймақтағы квесттерді орында: <b>' + left.map(esc).join(', ') + '</b>.'], [['Жарайды']]);
+}
+
+/* ───── Код бояу ───── */
+function highlight(src) {
+  const re = /(\/\/[^\n]*|\/\*[\s\S]*?(?:\*\/|$))|(\$?"(?:\\.|[^"\\\n])*"?|'(?:\\.|[^'\\\n])*'?)|\b(int|double|bool|string|char|void|var|if|else|for|while|do|foreach|in|break|continue|return|true|false|new|switch|case|default|static|class|using|const)\b|\b(\d+(?:\.\d+)?)\b|\b([A-Za-z_]\w*)(?=\s*\()/g;
+  let out = '', from = 0, m;
+  while ((m = re.exec(src))) {
+    const cls = m[1] ? 'cm' : m[2] ? 'st' : m[3] ? 'kw' : m[4] ? 'nu' : 'fn';
+    out += esc(src.slice(from, m.index)) + `<span class="${cls}">${esc(m[0])}</span>`;
+    from = re.lastIndex;
+  }
+  return out + esc(src.slice(from));
+}
+
+/* ───── Сиқыр кітабы: квест + редактор + көрініс ───── */
+function spellbook(station) {
+  const q = station.quest, id = q.id;
+  let helped = 0, fails = 0, anim = null, errLine = 0, onLine = 0;
+  openModal('book', `
+    <div class="bookhead"><div><small>${esc(ZONES[q.zone].name)} · ${esc(ZONES[q.zone].topic)}</small><h2>${esc(q.name)}</h2></div><button id="leave">✕ Әлемге оралу</button></div>
+    <div class="spread">
+      <div class="page">
+        <canvas id="scene" width="400" height="220" role="img" aria-label="Квест көрінісі"></canvas>
+        <div class="trial" id="trial"></div>
+        <div id="result" aria-live="polite"></div>
+        <pre class="console" id="console" hidden></pre>
+        <div class="card"><b>Тапсырма</b><p>${esc(q.task)}</p>${q.need ? `<p class="dim">Міндетті: ${q.need.map(n => esc(NEED[n])).join(', ')}.</p>` : ''}
+          <ul class="cmds">${q.cmds.map(c => `<li><code>${esc(c[0])}</code> — ${esc(c[1])}</li>`).join('')}</ul></div>
+        <details class="card"><summary>Сабақ: ${esc(ZONES[q.zone].topic)}</summary>${lessonHtml(q.zone)}</details>
+      </div>
+      <div class="page">
+        <div class="editor"><div class="gutter" id="gutter" aria-hidden="true"></div><div class="area"><pre id="paint" aria-hidden="true"></pre>
+          <textarea id="code" spellcheck="false" autocapitalize="off" autocomplete="off" autocorrect="off" wrap="off" aria-label="C# коды"></textarea></div></div>
+        <div class="row keys">${['{ }', '( )', ';', '"', '++', '=', '<', '>', '!', '&&', '+', '%', '.', '[ ]'].map(k => `<button data-key="${esc(k)}">${esc(k)}</button>`).join('')}</div>
+        <div class="row"><button class="primary" id="cast">▶ Сиқырды орындау</button><button id="hint">Көмек</button><button id="answer" hidden>Шешімі</button><button id="reset">Басынан</button></div>
+      </div>
+    </div>`);
+  const code = $('#code'), paint = $('#paint'), gutter = $('#gutter'), result = $('#result'), consoleEl = $('#console'), trial = $('#trial');
+  const sc = $('#scene').getContext('2d');
+  sc.setTransform(2, 0, 0, 2, 0, 0);
+  const preview = () => { const w = JSON.parse(JSON.stringify(q.scenarios[0])); if (id === 'banner' && S.name) w.name = S.name; return w; };
+  let view = { world: preview(), out: '', hit: false };
+  sceneState = { draw: (t) => Art.scene(sc, q, view.world, { t, out: view.out, hit: view.hit }) };
+
+  code.value = typeof S.code[id] === 'string' ? S.code[id] : q.starter;
+  const sync = () => { paint.scrollTop = code.scrollTop; paint.scrollLeft = code.scrollLeft; gutter.scrollTop = code.scrollTop; };
+  function drawGutter() {
+    gutter.innerHTML = code.value.split('\n').map((_, i) => `<div class="${errLine === i + 1 ? 'err' : onLine === i + 1 ? 'on' : ''}">${i + 1}</div>`).join('');
+    gutter.scrollTop = code.scrollTop;
+  }
+  function redraw() { paint.innerHTML = highlight(code.value) + '\n\n\n'; drawGutter(); sync(); }
+  const stopAnim = () => { if (anim) clearTimeout(anim.id); anim = null; $('#cast').textContent = '▶ Сиқырды орындау'; };
+  code.addEventListener('scroll', sync);
+  code.addEventListener('input', () => { stopAnim(); errLine = onLine = 0; S.code[id] = code.value; save(); redraw(); });
+  function insert(str, back) {
+    code.focus();
+    code.setRangeText(str, code.selectionStart, code.selectionEnd, 'end');
+    if (back) code.selectionStart = code.selectionEnd = code.selectionEnd - back;
+    code.dispatchEvent(new Event('input'));
+  }
+  code.addEventListener('keydown', (e) => {
+    if (e.isComposing) return;
+    const a = code.selectionStart, before = code.value.slice(0, a), line = before.slice(before.lastIndexOf('\n') + 1);
+    if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) { e.preventDefault(); cast(); }
+    else if (e.key === 'Tab' && !e.shiftKey) { e.preventDefault(); insert('    '); }
+    else if (e.key === 'Escape') { e.stopPropagation(); code.blur(); }
+    else if (e.key === 'Enter') {
+      e.preventDefault();
+      const pad = /^[ \t]*/.exec(line)[0], open = before.trimEnd().endsWith('{');
+      if (open && code.value[a] === '}') insert('\n' + pad + '    \n' + pad, pad.length + 1);
+      else insert('\n' + pad + (open ? '    ' : ''));
+    } else if (e.key === '}' && /^ {4,}$/.test(line) && a === code.selectionEnd) { e.preventDefault(); code.selectionStart = a - 4; insert('}'); }
+  });
+  modal.querySelectorAll('[data-key]').forEach(b => b.onclick = () => {
+    const k = b.dataset.key;
+    if (k === '{ }') insert('{  }', 2); else if (k === '( )') insert('()', 1); else if (k === '[ ]') insert('[]', 1); else insert(k);
+  });
+
+  function note(kind, title, body, extra) {
+    result.innerHTML = `<div class="msg ${kind}"><b>${esc(title)}</b>${body ? `<p>${esc(body)}</p>` : ''}${extra || ''}</div>`;
+    result.scrollIntoView({ block: 'nearest' });
+  }
+  function finish(res) {
+    stopAnim();
+    onLine = 0; errLine = res.line || 0; drawGutter();
+    if (!res.ok) {
+      beep(SFX.bad, 'sawtooth');
+      if (++fails >= 3) $('#answer').hidden = false;
+      return note('bad', res.title, res.message);
+    }
+    const reward = helped === 2 ? 40 : helped === 1 ? 70 : 100, old = S.done[id], zoneWas = zoneDone(q.zone), lv = level();
+    if (!old || old.xp < reward) S.done[id] = { xp: reward };
+    save(); hud(); beep(SFX.ok, 'triangle');
+    const stars = helped === 2 ? 1 : helped === 1 ? 2 : 3;
+    const extra = [];
+    if (!old) extra.push('+' + reward + ' XP');
+    if (level() > lv) extra.push('Жаңа деңгей: ' + level() + '!');
+    if (!zoneWas && zoneDone(q.zone) && q.zone < ZONES.length - 1) extra.push('Қақпа ашылды!');
+    note('ok', 'Квест орындалды! ' + '★'.repeat(stars) + '☆'.repeat(3 - stars), [res.message, ...extra].filter(Boolean).join(' '),
+      '<div class="row"><button class="primary" id="back">Әлемге оралу ▶</button></div>');
+    $('#back').onclick = leave;
+    station.fresh = !old;
+  }
+  function cast() {
+    if (anim) { const r = anim.res; stopAnim(); const lastRun = r.runs[r.runs.length - 1]; view = { world: lastRun.world, out: lastRun.output, hit: false }; consoleEl.textContent = lastRun.output; consoleEl.hidden = !lastRun.output; return finish(r); }
+    const res = runQuest(q, code.value, S.name);
+    errLine = onLine = 0; drawGutter(); result.innerHTML = '';
+    const frames = [];
+    res.runs.forEach((run, i) => {
+      const label = res.runs.length > 1 || q.scenarios.length > 1 ? 'Сынақ ' + (i + 1) + ' / ' + q.scenarios.length : '';
+      let out = '', world = run.start;
+      frames.push({ world, out, label, wait: 500 });
+      for (const ev of run.events) {
+        if (ev.type === 'out') out += ev.text; else world = ev.state;
+        frames.push({ world, out, label, line: ev.line, hit: ev.name === 'Attack', wait: run.events.length > 20 ? 90 : 380 });
+        if (ev.name === 'Attack') frames.push({ world, out, label, line: ev.line, wait: 100 });
+      }
+      frames.push({ world: run.world, out, label, wait: 800 });
+    });
+    if (!frames.length) return finish(res);
+    let i = 0;
+    $('#cast').textContent = '⏩ Өткізіп жіберу';
+    (function step() {
+      const f = frames[i++];
+      if (!f) return finish(res);
+      view = { world: f.world, out: f.out, hit: f.hit };
+      trial.textContent = f.label;
+      consoleEl.textContent = f.out; consoleEl.hidden = !f.out; consoleEl.scrollTop = consoleEl.scrollHeight;
+      if (onLine !== (f.line || 0)) { onLine = f.line || 0; drawGutter(); }
+      if (f.hit) beep(SFX.hit);
+      anim = { id: setTimeout(step, f.wait), res };
+    })();
+  }
+  function leave() {
+    stopAnim();
+    closeModal();
+    if (station.fresh) {
+      station.fresh = false;
+      celebrate(station.x, station.y - 1); beep(SFX.open, 'triangle');
+      if (QUESTS.every(x => S.done[x.id])) setTimeout(victory, 1200);
+      else if (zoneDone(q.zone) && q.zone < ZONES.length - 1) banner('Қақпа ашылды! Келесі: ' + ZONES[q.zone + 1].name);
+    }
+  }
+  $('#cast').onclick = cast;
+  $('#leave').onclick = leave;
+  $('#hint').onclick = () => { helped = Math.max(helped, 1); $('#answer').hidden = false; note('', 'Көмек', q.hint); };
+  $('#answer').onclick = () => { helped = 2; note('', 'Бір шешімі', 'Түсініп алып, өзің теріп көр.', `<pre>${highlight(q.solution)}</pre>`); };
+  $('#reset').onclick = () => { stopAnim(); delete S.code[id]; save(); code.value = q.starter; errLine = onLine = 0; result.innerHTML = ''; trial.textContent = ''; consoleEl.hidden = true; view = { world: preview(), out: '', hit: false }; redraw(); };
+  modal.leave = leave;
+  redraw();
+}
+
+/* ───── Баг шайқасы: код не шығарады? ───── */
+function battle(b) {
+  const list = QUIZ[b.zone];
+  let i = 0, hp = list.length;
+  function ask() {
+    const item = list[i % list.length];
+    const options = [item.answer, ...item.wrong].map(v => [Math.random(), v]).sort((a, c) => a[0] - c[0]).map(a => a[1]);
+    openModal('battle', `
+      <div class="box">
+        <div class="speaker">Баг құрты <span class="bar" aria-label="Багтың жаны">${'■'.repeat(hp)}${'□'.repeat(list.length - hp)}</span> <span class="lives">${'♥'.repeat(S.hearts)}${'♡'.repeat(3 - S.hearts)}</span></div>
+        <p>Бұл код консольге не шығарады?</p>
+        <pre>${highlight(item.code)}</pre>
+        <div class="options">${options.map((o, k) => `<button data-k="${k}">${esc(o)}</button>`).join('')}</div>
+        <div id="verdict" aria-live="polite"></div>
+        <div class="row"><button id="flee">Қашу</button></div>
+      </div>`);
+    $('#flee').onclick = closeModal;
+    modal.querySelectorAll('.options button').forEach(btn => btn.onclick = () => {
+      const right = options[Number(btn.dataset.k)] === item.answer;
+      modal.querySelectorAll('.options button').forEach(x => { x.disabled = true; if (options[Number(x.dataset.k)] === item.answer) x.classList.add('right'); });
+      if (right) { hp--; beep(SFX.hit); } else { btn.classList.add('wrong'); S.hearts--; beep(SFX.bad, 'sawtooth'); save(); hud(); }
+      i++;
+      let msg = right ? 'Дәл тидің!' : 'Қате. Дұрыс жауап: ' + item.answer, next = 'Келесі сұрақ ▶', action = ask;
+      if (hp === 0) { S.bugs[b.id] = true; save(); hud(); msg = 'Баг жойылды! +30 XP'; next = 'Жеңіс ▶'; action = () => { closeModal(); celebrate(b.x, b.y); beep(SFX.ok, 'triangle'); }; }
+      else if (S.hearts <= 0) {
+        msg = 'Өмірің таусылды. Ауылға қайтасың, орындаған квесттерің сақталады.'; next = 'Қайта тірілу ▶';
+        S.hearts = 3; hero.x = hero.fx = 3; hero.y = hero.fy = ROAD; S.x = 3; S.y = ROAD; save(); action = closeModal;
+      }
+      $('#verdict').innerHTML = `<p class="${right ? 'good' : 'oops'}">${esc(msg)}</p><button class="primary" id="go">${next}</button>`;
+      $('#flee').hidden = true;
+      $('#go').onclick = action; $('#go').focus();
+    });
+  }
+  beep(SFX.bad, 'square');
+  ask();
+}
+
+/* ───── Кітапхана, бастапқы және соңғы экран ───── */
+/* ───── Қатысушылар: кім қай деңгейде ───── */
+function roster() {
+  const ONLINE = 45000;
+  openModal('book', `
+    <div class="bookhead"><h2>Қатысушылар</h2><button id="leave">✕ Жабу</button></div>
+    <div class="board" id="board"><div class="card dim">Жүктелуде…</div></div>`);
+  $('#leave').onclick = closeModal;
+  modal.leave = closeModal;
+  const ago = (t) => { const s = Math.max(0, Math.round((Date.now() - t) / 1000)); return s < 45 ? 'қазір' : s < 3600 ? Math.round(s / 60) + ' мин бұрын' : s < 86400 ? Math.round(s / 3600) + ' сағ бұрын' : Math.round(s / 86400) + ' күн бұрын'; };
+  let alive = true;
+  const draw = (list, failed) => {
+    const box = $('#board'); if (!alive || !box) return;
+    if (failed) { box.innerHTML = '<div class="card">Тізімді алу мүмкін болмады. Интернетті тексеріп, қайта ашыңыз.</div>'; return; }
+    list.sort((a, b) => (b.xp || 0) - (a.xp || 0));
+    const now = Date.now(), on = list.filter(p => now - (p.t || 0) < ONLINE).length;
+    box.innerHTML = `<p class="dim">Барлығы: <b>${list.length}</b> · Қазір онлайн: <b>${on}</b></p>
+      <div class="scroll"><table><thead><tr><th>#</th><th>Аты</th><th>Деңгей</th><th class="num">XP</th><th>Квест</th><th>Қайда</th><th>Соңғы әрекет</th></tr></thead><tbody>
+      ${list.map((p, i) => `<tr class="${p.id === Sync.pid ? 'me' : ''}"><td class="dim">${i + 1}</td>
+        <td class="name"><span class="dot ${now - (p.t || 0) < ONLINE ? 'on' : ''}"></span>${esc(p.n)}${p.id === Sync.pid ? ' <small class="dim">(сен)</small>' : ''}</td>
+        <td><span class="lvl">${esc(p.lv || 1)}</span> <span class="dim">${esc(p.rk)}</span></td>
+        <td class="num">${esc(p.xp || 0)}</td>
+        <td><span class="bar"><i style="width:${p.qt ? Math.round(100 * (p.q || 0) / p.qt) : 0}%"></i></span>${esc(p.q || 0)}/${esc(p.qt || 0)}</td>
+        <td>${esc(p.z)}</td><td class="dim">${p.t ? ago(p.t) : '—'}</td></tr>`).join('')}
+      </tbody></table></div>`;
+  };
+  if (!window.Sync || !Sync.enabled) { $('#board').innerHTML = '<div class="card">Қатысушылар тізімі қосылмаған (config.js ішінде dbUrl жоқ).</div>'; return; }
+  const load = async () => { try { draw(await Sync.list()); } catch (e) { draw(null, true); } };
+  Sync.now().then(load, load);
+  const timer = setInterval(() => { if (mode === 'book' && $('#board')) load(); else { alive = false; clearInterval(timer); } }, 5000);
+}
+function grimoire() {
+  const reached = Math.max(Math.floor(hero.x / ZW), ...QUESTS.filter(q => S.done[q.id]).map(q => q.zone), 0);
+  openModal('book', `
+    <div class="bookhead"><h2>Сиқыр кітабы</h2><button id="leave">✕ Жабу</button></div>
+    ${ZONES.map((z, i) => i <= reached ? `<details class="card" ${i === Math.floor(hero.x / ZW) ? 'open' : ''}><summary>${i + 1}. ${esc(z.topic)} (${esc(z.name)})</summary>${lessonHtml(i)}</details>` : `<div class="card dim">${i + 1}. ??? — әлі ашылмаған</div>`).join('')}
+    <div class="row"><button id="wipe">Ойынды басынан бастау</button></div>`);
+  $('#leave').onclick = closeModal;
+  modal.leave = closeModal;
+  let armed = false;
+  $('#wipe').onclick = (e) => {
+    if (!armed) { armed = true; e.target.textContent = 'Барлық прогресс өшеді. Растау үшін тағы басыңыз'; return; }
+    const muted = S.muted;
+    S = fresh(); S.muted = muted; save();
+    hero.x = hero.fx = 3; hero.y = hero.fy = ROAD; lastZone = -1;
+    title();
+  };
+}
+function title() {
+  openModal('title', `
+    <div class="box">
+      <h1><b>C#</b> КВЕСТ</h1>
+      <p>Баг вирусы патшалықтың кодын бүлдірді. 8 аймақты аралап, ${QUESTS.length} квест орында. Қаруың — C# коды.</p>
+      <label for="name">Батырдың аты</label>
+      <input id="name" maxlength="12" value="${esc(S.name)}" placeholder="Атыңды жаз" autocomplete="off">
+      <div class="row"><button class="primary" id="start">${S.started ? 'Жалғастыру ▶' : 'Ойынды бастау ▶'}</button></div>
+      <p class="dim">Жүру: WASD / бағдар пернелері, тышқанмен немесе саусақпен басу. Сөйлесу: E.</p>
+    </div>`);
+  const start = () => {
+    S.name = $('#name').value.trim().slice(0, 12) || 'Батыр';
+    const first = !S.started;
+    S.started = true; save(); closeModal(); lastZone = -1; beep(SFX.open, 'triangle');
+    if (first) dialog('Ақсақал', [esc(S.name) + ', келгенің қандай жақсы болды! ' + esc(ZONES[0].intro), 'Басында сары <b>!</b> тұрған адамдардың тапсырмасы бар. Сары жолақты ұстаздан сабақ тыңда. Жасыл құрттар — Багтың қызметшілері.'], [['Кеттік!']]);
+  };
+  $('#start').onclick = start;
+  $('#name').onkeydown = (e) => { if (e.key === 'Enter') start(); };
+}
+function victory() {
+  const stars = QUESTS.reduce((a, q) => a + (S.done[q.id] ? (S.done[q.id].xp === 100 ? 3 : S.done[q.id].xp === 70 ? 2 : 1) : 0), 0);
+  openModal('title', `
+    <div class="box">
+      <h1>ЖЕҢІС!</h1>
+      <p>${esc(S.name)}, сен Баг патшасын жеңіп, патшалықты құтқардың!</p>
+      <p>★ ${stars} / ${QUESTS.length * 3} · ${xp()} XP · жойылған Баг: ${Object.keys(S.bugs).length} / ${bugs.length}</p>
+      <p class="dim">Сен команда, айнымалы, if, for, while, кірістірілген цикл, массив және әдісті меңгердің. ${stars < QUESTS.length * 3 ? 'Квесттерді көмексіз қайта өтіп, барлық жұлдызды жина.' : 'Барлық жұлдыз сенікі!'}</p>
+      <div class="row"><button class="primary" id="leave">Әлемге оралу</button></div>
+    </div>`);
+  $('#leave').onclick = closeModal;
+  beep([523, 659, 784, 659, 784, 1047], 'triangle');
+}
+
+/* ───── Басқару ───── */
+const DIRS = { ArrowUp: [0, -1], KeyW: [0, -1], ArrowDown: [0, 1], KeyS: [0, 1], ArrowLeft: [-1, 0], KeyA: [-1, 0], ArrowRight: [1, 0], KeyD: [1, 0] };
+window.addEventListener('keydown', (e) => {
+  if (e.key === 'Escape' && mode !== 'world' && mode !== 'title') { if ((mode === 'book') && modal.leave) modal.leave(); else closeModal(); return; }
+  if (mode !== 'world') return;
+  if (DIRS[e.code]) { e.preventDefault(); if (!e.repeat) { const d = DIRS[e.code]; held.push(d); if (hero.t === 1) { hero.path = []; tryStep(d[0], d[1]); } else hero.path = [d]; } }
+  else if (['KeyE', 'Space', 'Enter'].includes(e.code)) { if (e.target.tagName === 'BUTTON') return; e.preventDefault(); const a = nearby(); if (a) interact(a); }
+});
+window.addEventListener('keyup', (e) => { const d = DIRS[e.code]; if (d) for (let i = held.length - 1; i >= 0; i--) if (held[i] === d || (held[i][0] === d[0] && held[i][1] === d[1])) held.splice(i, 1); });
+window.addEventListener('blur', () => { held.length = 0; });
+canvas.addEventListener('pointerdown', (e) => {
+  if (mode !== 'world') return;
+  const r = canvas.getBoundingClientRect(), cam = camera();
+  const x = Math.floor(((e.clientX - r.left) / r.width * canvas.width + cam.x) / TILE);
+  const y = Math.floor(((e.clientY - r.top) / r.height * canvas.height + cam.y) / TILE);
+  const a = actorAt(x, y);
+  if (a && Math.abs(x - hero.x) + Math.abs(y - hero.y) === 1) return interact(a);
+  hero.path = pathTo(x, y);
+});
+document.querySelectorAll('[data-dir]').forEach(btn => {
+  const [dx, dy] = btn.dataset.dir.split(',').map(Number), d = [dx, dy];
+  const release = () => { const i = held.indexOf(d); if (i >= 0) held.splice(i, 1); };
+  btn.addEventListener('pointerdown', (e) => { e.preventDefault(); if (mode === 'world') { held.push(d); if (hero.t === 1) tryStep(dx, dy); } });
+  ['pointerup', 'pointerleave', 'pointercancel'].forEach(n => btn.addEventListener(n, release));
+  btn.addEventListener('contextmenu', (e) => e.preventDefault());
+});
+$('#action').onclick = () => { if (mode === 'world') { const a = nearby(); if (a) interact(a); } };
+$('#grimoire').onclick = () => { if (mode === 'world') grimoire(); };
+$('#players').onclick = () => { if (mode === 'world') roster(); };
+$('#mute').onclick = () => { S.muted = !S.muted; save(); hud(); };
+window.addEventListener('resize', resize);
+
+resize(); hud(); title();
+requestAnimationFrame(loop);
+window.Game = { hero, blocked, stations };
+})();
+
+</script>
+</body>
+</html>
